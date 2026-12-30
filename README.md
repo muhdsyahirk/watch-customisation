@@ -1,41 +1,52 @@
 # Atelier · watch customiser
 
-Design your own watch in the browser: case, bezel, dial, hour markers, hands,
-text and logos, complications, crystal and bracelet. Drag parts from the trays
-onto the watch, or click them.
+Design your own watch in the browser.
 
-Plain HTML, CSS and JavaScript modules. No build step and nothing to install.
+**[Open it →](https://muhdsyahirk.github.io/watch-customisation/)**
 
-## Run it on your computer
+Pick a preset or start from scratch, then drag parts from the trays onto the
+watch, or click them.
 
-Browsers won't load JavaScript modules from a `file://` page, so serve the folder
-with any static server. Python is already installed:
+## What you can change
 
-```powershell
-python -m http.server 5173 --bind 127.0.0.1
-```
+- **Case:** round, cushion, tonneau, square, rectangle, hexagon, octagon and
+  integrated-bracelet shapes, in steel, titanium, gold, bronze and more.
+  You can also change the size, crown style and crown guards.
+- **Bezel:** dive, countdown, GMT, tachymeter, fluted or polished. Pick the
+  insert colours, the numeral font and the lume pip. Drag the bezel on the
+  watch to turn it.
+- **Dial:**
+  - colours, plus textures such as sunburst, gloss, fumé, waffle, clous de
+    Paris, guilloché, linen, enamel and meteorite;
+  - your own picture;
+  - the minute track and the inner ring.
+- **Hour markers:** 21 types. Mix them on one dial, or place them anywhere.
+- **Hands:** 14 styles, plus the seconds hand, a GMT hand and lume.
+- **Text and logos:** type a logo in any of 19 fonts, or upload one. It can be
+  printed, applied metal or lume-filled, and text can run straight or curved.
+- **Complications:** date, day-date, chronograph, small seconds, moon phase and
+  power reserve.
+- **Crystal:** flat, domed or box, with a cyclops lens and AR coating.
+- **Bracelet:** 3-link, 5-link, jubilee, president, H-link, mesh, integrated
+  bracelets, and leather, NATO, rubber and canvas straps in any colour.
 
-Then open http://127.0.0.1:5173.
+The watch shows the real time, with a sweeping seconds hand. The chronograph
+pushers work, the moon phase is tonight's real moon, and **Lume** switches the
+lights off so you can see the glow.
 
-## Put it on GitHub Pages
+Unusual combinations are allowed. A note tells you what a real watch would do
+differently, often with a one-click fix.
 
-1. Create a GitHub repository and push this folder to it.
-2. In the repository, go to **Settings → Pages**. Under **Source**, pick
-   **Deploy from a branch**, then choose `main` and `/ (root)`.
-3. After a minute or so the site is live at `https://<your-name>.github.io/<repo>/`.
+## Saving and sharing
 
-All paths are relative, so it works from a sub-folder like that.
+- Your design saves itself in your browser as you go.
+- **Designs** keeps named designs. It can also download a design file that
+  includes your uploaded pictures.
+- **Share** gives you a link to your watch. Uploaded pictures are too big for a
+  link, so they're left out.
+- **Export PNG** saves a picture of your watch.
 
-## Where things are saved
-
-- Your current design saves itself in this browser (IndexedDB) as you work.
-- **Designs → Save** keeps named designs in this browser.
-- **Designs → Download design file** gives you a `.watch.json` file that
-  includes your uploaded pictures, so you can move a design to another computer.
-- **Share** makes a link that holds the whole design in the URL. Uploaded
-  pictures are too big for a link, so they're left out.
-
-Nothing is sent to a server. The site only fetches its fonts from Google Fonts.
+Your designs and pictures stay in your browser. Nothing is uploaded.
 
 ## Keys
 
@@ -53,26 +64,4 @@ Nothing is sent to a server. The site only fetches its fonts from Google Fonts.
 Hold **Shift** while dropping a marker to place it anywhere instead of on an
 hour.
 
-## Code map
-
-```
-index.html          page layout
-css/app.css         dark studio theme
-js/main.js          start-up, top bar, keys, drag from trays, modals
-js/catalog.js       every option, the default design and the presets
-js/geometry.js      case shapes and where things sit (in millimetres)
-js/materials.js     metals, lume colours, gradients, textures, shadows
-js/clock.js         live time, chronograph, moon phase
-js/state.js         design store with undo/redo
-js/storage.js       IndexedDB, uploaded images, share links, design files
-js/warnings.js      "allowed, but unusual" checks, with one-click fixes
-js/render/*         drawing: dial, markers, hands, case, bezel, bracelet, crystal
-js/ui/*             canvas stage, trays, inspector, controls, thumbnails
-```
-
-## Milestones
-
-1. **Done:** realistic 2D editor.
-2. 3D view (Three.js, pinned through an import map).
-3. Skeleton and open-heart dials with a moving balance wheel, an exhibition
-   caseback, and polish.
+Works best on a desktop browser.

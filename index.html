@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Atelier · Watch customiser</title>
+    <meta name="description" content="Design your own watch: case, bezel, dial, markers, hands, text and bracelet." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Barlow+Condensed:wght@400;500;600;700&family=Bebas+Neue&family=Bodoni+Moda:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,500&family=DM+Serif+Display:ital@0;1&family=Inter:wght@300;400;500;600;700&family=Josefin+Sans:wght@300;400;600;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Michroma&family=Montserrat:wght@300;400;500;600;700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Oswald:wght@400;500;600;700&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Saira+Condensed:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=Syncopate:wght@400;700&display=swap"
+    />
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="mark">Atelier</span>
+        <span class="sub">Watch customiser</span>
+      </div>
+      <input id="design-name" class="design-name" maxlength="40" aria-label="Design name" />
+      <div class="spacer"></div>
+      <div class="seg view-switch" role="radiogroup" aria-label="View">
+        <button class="seg-btn on" data-view="2d">2D</button>
+        <button class="seg-btn" data-view="3d" title="Coming in milestone 2">3D</button>
+      </div>
+      <div class="tools">
+        <button class="icon-btn" id="btn-undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 7H4V2M4 7a8 8 0 1 1-1.5 5" /></svg></button>
+        <button class="icon-btn" id="btn-redo" title="Redo (Ctrl+Y)"><svg viewBox="0 0 24 24"><path d="M15 7h5V2M20 7a8 8 0 1 0 1.5 5" /></svg></button>
+        <button class="icon-btn" id="btn-random" title="Random watch"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8.5" cy="8.5" r="1.3" class="dot" /><circle cx="15.5" cy="15.5" r="1.3" class="dot" /><circle cx="12" cy="12" r="1.3" class="dot" /></svg></button>
+        <span class="divider"></span>
+        <button class="toggle-btn" id="btn-pose" title="Pose the hands at 10:10 (P)">10:10</button>
+        <button class="toggle-btn" id="btn-lume" title="Lights off: see the lume glow (L)">Lume</button>
+        <button class="icon-btn" id="btn-sound" title="Bezel and pusher sounds"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" /><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" /></svg></button>
+        <span class="divider"></span>
+        <button class="btn" id="btn-designs">Designs</button>
+        <button class="btn" id="btn-share">Share</button>
+        <button class="btn primary" id="btn-export">Export PNG</button>
+      </div>
+    </header>
+
+    <nav class="rail" id="rail" aria-label="Parts"></nav>
+
+    <aside class="tray">
+      <header class="tray-head"><h1 id="tray-title"></h1></header>
+      <div class="tray-scroll" id="tray"></div>
+    </aside>
+
+    <main class="stage">
+      <canvas id="stage-canvas" aria-label="Your watch"></canvas>
+      <div class="stage-hint" id="stage-hint"></div>
+      <div class="zoom">
+        <button class="icon-btn" id="zoom-out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M6 12h12" /></svg></button>
+        <button class="btn small" id="zoom-fit" title="Fit (double-click background)">Fit</button>
+        <button class="icon-btn" id="zoom-in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12" /></svg></button>
+      </div>
+    </main>
+
+    <aside class="inspector">
+      <div class="insp-scroll">
+        <div id="inspector"></div>
+        <div id="warnings" class="warnings"></div>
+      </div>
+    </aside>
+
+    <div id="modal-root"></div>
+    <div id="toast" class="toast" role="status"></div>
+
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>

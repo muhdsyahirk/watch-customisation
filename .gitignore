@@ -1,0 +1,13 @@
+# local tool settings (the dev-server config for Claude's preview)
+.claude/
+
+# the old flat-SVG reference files; delete these two lines to keep them in the repo
+draw-watch.js
+gallery.html
+
+# OS and editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+*.log

@@ -1,6 +1,8 @@
-# Atelier · watch customiser
+# Claudelier · watch customiser
 
 Design your own watch in the browser.
+
+Built with [Claude](https://claude.ai) by Anthropic.
 
 **[Open it →](https://muhdsyahirk.github.io/watch-customisation/)**
 

@@ -40,17 +40,17 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   border-bottom: 1px solid var(--line);
   background: linear-gradient(#121215, #0e0e10);
 }
-.brand { display: flex; align-items: baseline; gap: 10px; min-width: 220px; }
+.brand { display: flex; align-items: baseline; gap: 10px; flex: none; white-space: nowrap; }
 .brand .mark { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: 22px; letter-spacing: 0.16em; text-transform: uppercase; }
 .brand .sub { color: var(--muted); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
 .design-name {
-  width: 220px; padding: 7px 10px; border-radius: 6px;
+  width: 220px; min-width: 90px; flex: 0 1 auto; padding: 7px 10px; border-radius: 6px;
   border: 1px solid transparent; background: transparent; color: var(--text);
 }
 .design-name:hover { border-color: var(--line); }
 .design-name:focus { outline: none; border-color: var(--line-2); background: var(--panel-2); }
 .spacer { flex: 1; }
-.tools { display: flex; align-items: center; gap: 6px; }
+.tools { display: flex; align-items: center; gap: 6px; flex: none; }
 .divider { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
 .icon-btn {
   display: inline-grid; place-items: center; width: 34px; height: 34px;
@@ -81,12 +81,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .seg-btn { padding: 5px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; }
 .seg-btn:hover { color: var(--text); }
 .seg-btn.on { background: var(--panel-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
+.view-switch { flex-wrap: nowrap; flex: none; }
 .view-switch .seg-btn { padding: 5px 14px; }
 
 /* ---------- left rail ---------- */
 .rail {
   display: flex; flex-direction: column; gap: 2px; padding: 10px 6px;
-  border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto;
+  border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; overflow-x: hidden;
 }
 .rail button {
   display: flex; flex-direction: column; align-items: center; gap: 5px;
@@ -244,3 +245,16 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   color: var(--text); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; max-width: 520px; text-align: center;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- smaller laptop screens ---------- */
+@media (max-width: 1360px) {
+  .brand .sub { display: none; }
+}
+@media (max-width: 1200px) {
+  body { grid-template-columns: 74px 272px minmax(0, 1fr) 264px; }
+  .topbar { gap: 8px; padding: 0 10px 0 14px; }
+  .divider { margin: 0 2px; }
+  .design-name { width: 150px; }
+  .tray-scroll { padding: 4px 12px 40px; }
+  .insp-scroll { padding: 16px 14px 40px; }
+}

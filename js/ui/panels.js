@@ -281,8 +281,8 @@ const BUILD = {
     return [
       note('Drag onto the dial, or click to add. Then drag it into place and style it on the right.'),
       section('Logo', h('div', { class: 'chips' },
-        chip('Logo (applied metal)', { text: 'ATELIER', font: 'Cinzel', weight: 700, size: 1.7, spacing: 0.18, finish: 'applied', y: -6.8 }),
-        chip('Script logo', { text: 'Atelier', font: 'Pinyon Script', weight: 400, size: 2.2, spacing: 0, y: -6.5 }),
+        chip('Logo (applied metal)', { text: 'CLAUDELIER', font: 'Cinzel', weight: 700, size: 1.3, spacing: 0.18, finish: 'applied', y: -6.8 }),
+        chip('Script logo', { text: 'Claudelier', font: 'Pinyon Script', weight: 400, size: 1.9, spacing: 0, y: -6.5 }),
         chip('Your text', { text: 'YOUR TEXT', size: 1.1, y: 5 })),
         h('button', { class: 'btn wide', onclick: () => fileIn.click() }, 'Upload a logo image…'), fileIn,
         note('PNG or SVG with a transparent background works best. Images stay in this browser.')),

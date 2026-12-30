@@ -148,10 +148,10 @@ export const DEFAULT_DESIGN = {
     image: null, imageScale: 1, imageX: 0, imageY: 0, imageOpacity: 1, imageBlend: 'source-over', imageLit: true,
   },
   track: { style: 'ticks', color: '#f2f1ec' },
-  rehaut: { style: 'plain', color: null, text: 'ATELIER', textColor: null },
+  rehaut: { style: 'plain', color: null, text: 'CLAUDELIER', textColor: null },
   slots: slots({ 0: 'triangle', 3: 'none', 6: 'lume-bar', 9: 'lume-bar', rest: 'circle-lume' }),
   items: [
-    textItem('ATELIER', { font: 'Cinzel', weight: 700, size: 1.75, spacing: 0.18, y: -7.1, finish: 'applied' }),
+    textItem('CLAUDELIER', { font: 'Cinzel', weight: 700, size: 1.33, spacing: 0.18, y: -7.1, finish: 'applied' }),
     textItem('AUTOMATIC', { size: 0.95, y: -4.7, spacing: 0.2 }),
     textItem('300m = 1000ft', { font: 'Barlow Condensed', size: 1.05, y: 6.2, spacing: 0.08 }),
     textItem('PROFESSIONAL', { font: 'Barlow Condensed', size: 1.0, y: 7.7, spacing: 0.14 }),
@@ -178,7 +178,7 @@ export const PRESETS = {
     comp: { gmt: true, gmtOffset: -5 },
     bracelet: { type: 'jubilee' },
     items: [
-      textItem('ATELIER', { font: 'Cinzel', weight: 700, size: 1.75, spacing: 0.18, y: -7.1, finish: 'applied' }),
+      textItem('CLAUDELIER', { font: 'Cinzel', weight: 700, size: 1.33, spacing: 0.18, y: -7.1, finish: 'applied' }),
       textItem('AUTOMATIC CHRONOMETER', { size: 0.85, y: -4.8, spacing: 0.16 }),
       textItem('GMT', { font: 'Barlow Condensed', size: 1.25, y: 6.4, spacing: 0.1, color: '#c8382f' }),
     ],
@@ -194,7 +194,7 @@ export const PRESETS = {
     hands: { style: 'baton', lume: true, seconds: 'stick', secondsColor: '#f2f1ec' },
     crystal: { cyclops: false },
     items: [
-      textItem('ATELIER', { font: 'Cinzel', weight: 700, size: 1.5, spacing: 0.18, y: -8.0, finish: 'applied' }),
+      textItem('CLAUDELIER', { font: 'Cinzel', weight: 700, size: 1.14, spacing: 0.18, y: -8.0, finish: 'applied' }),
       textItem('CHRONOGRAPH', { font: 'Barlow Condensed', size: 1.0, y: -6.3, color: '#c8382f', spacing: 0.12 }),
     ],
   }),
@@ -209,7 +209,7 @@ export const PRESETS = {
     comp: { datePos: '3', dateFrame: true },
     crystal: { cyclops: false },
     bracelet: { type: 'integrated-h' },
-    items: [textItem('ATELIER', { font: 'Michroma', weight: 400, size: 1.25, spacing: 0.2, y: -6.0, finish: 'applied' }), textItem('AUTOMATIC', { size: 0.9, y: 6.4, spacing: 0.25 })],
+    items: [textItem('CLAUDELIER', { font: 'Michroma', weight: 400, size: 0.95, spacing: 0.2, y: -6.0, finish: 'applied' }), textItem('AUTOMATIC', { size: 0.9, y: 6.4, spacing: 0.25 })],
   }),
 
   porthole: P('Porthole', {
@@ -222,7 +222,7 @@ export const PRESETS = {
     comp: { datePos: '3', dateFrame: true },
     crystal: { cyclops: false },
     bracelet: { type: 'integrated-3' },
-    items: [textItem('ATELIER', { font: 'Cormorant Garamond', weight: 600, size: 1.6, spacing: 0.12, y: -6.2, finish: 'applied' }), textItem('AUTOMATIC', { size: 0.85, y: 6.4, spacing: 0.25 })],
+    items: [textItem('CLAUDELIER', { font: 'Cormorant Garamond', weight: 600, size: 1.22, spacing: 0.12, y: -6.2, finish: 'applied' }), textItem('AUTOMATIC', { size: 0.85, y: 6.4, spacing: 0.25 })],
   }),
 
   waffle: P('Waffle integrated', {
@@ -235,7 +235,7 @@ export const PRESETS = {
     comp: { datePos: '3', dateFrame: true },
     crystal: { cyclops: false },
     bracelet: { type: 'integrated-flat' },
-    items: [textItem('ATELIER', { font: 'Michroma', size: 1.2, spacing: 0.2, y: -6.0, color: '#1b2430' }), textItem('80H AUTOMATIC', { size: 0.8, y: 6.1, spacing: 0.22, color: '#1b2430' })],
+    items: [textItem('CLAUDELIER', { font: 'Michroma', size: 0.91, spacing: 0.2, y: -6.0, color: '#1b2430' }), textItem('80H AUTOMATIC', { size: 0.8, y: 6.1, spacing: 0.22, color: '#1b2430' })],
   }),
 
   dress: P('Dress', {
@@ -248,7 +248,7 @@ export const PRESETS = {
     comp: { ...NO_DATE, smallSeconds: '6' },
     crystal: { type: 'domed', cyclops: false },
     bracelet: { type: 'leather', color: '#4a2a1b', texture: 'croc', stitch: '#4a2a1b', taper: 0.2 },
-    items: [textItem('ATELIER', { font: 'Cormorant Garamond', weight: 600, size: 1.7, spacing: 0.1, y: -6.2, color: '#6b4a3a' }), textItem('Automatique', { font: 'Pinyon Script', weight: 400, size: 1.5, spacing: 0, y: -4.3, color: '#6b4a3a' })],
+    items: [textItem('CLAUDELIER', { font: 'Cormorant Garamond', weight: 600, size: 1.29, spacing: 0.1, y: -6.2, color: '#6b4a3a' }), textItem('Automatique', { font: 'Pinyon Script', weight: 400, size: 1.5, spacing: 0, y: -4.3, color: '#6b4a3a' })],
   }),
 
   rectangle: P('Rectangle', {
@@ -261,7 +261,7 @@ export const PRESETS = {
     comp: NO_DATE,
     crystal: { type: 'flat', cyclops: false },
     bracelet: { type: 'leather', color: '#161618', texture: 'croc', stitch: '#161618', taper: 0.2 },
-    items: [textItem('ATELIER', { font: 'Cinzel', weight: 600, size: 1.15, spacing: 0.15, y: -3.2, color: '#1b1b1d' })],
+    items: [textItem('CLAUDELIER', { font: 'Cinzel', weight: 600, size: 0.87, spacing: 0.15, y: -3.2, color: '#1b1b1d' })],
   }),
 
   pilot: P('Pilot', {
@@ -288,7 +288,7 @@ export const PRESETS = {
     comp: NO_DATE,
     crystal: { type: 'box', cyclops: false, ar: 'none' },
     bracelet: { type: 'nato', color: '#5e6140', stripes: 'solid' },
-    items: [textItem('ATELIER', { font: 'Oswald', size: 1.1, spacing: 0.18, y: -4.7, color: '#e8e2cc' })],
+    items: [textItem('CLAUDELIER', { font: 'Oswald', size: 0.84, spacing: 0.18, y: -4.7, color: '#e8e2cc' })],
   }),
 
   tool: P('Tool diver', {
@@ -301,7 +301,7 @@ export const PRESETS = {
     crystal: { cyclops: false, ar: 'none' },
     bracelet: { type: 'jubilee' },
     items: [
-      textItem('ATELIER', { font: 'Saira Condensed', weight: 600, size: 1.55, spacing: 0.08, y: -4.6, finish: 'applied' }),
+      textItem('CLAUDELIER', { font: 'Saira Condensed', weight: 600, size: 1.18, spacing: 0.08, y: -4.6, finish: 'applied' }),
       textItem('AUTOMATIC', { size: 0.85, y: 4.3, spacing: 0.2 }),
       textItem("DIVER'S 200m", { font: 'Saira Condensed', size: 1.05, y: 6.2, spacing: 0.06 }),
     ],

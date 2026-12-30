@@ -99,15 +99,38 @@ export function setPath(obj, path, value) {
   const target = keys.reduce((o, k) => (o[k] ??= {}), obj);
   target[last] = value;
 }
-/** Deep merge for plain objects; arrays and other values are replaced. */
-export function merge(base, extra) {
+// keys that change how JavaScript objects behave; data never needs them
+const BAD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const MAX_STRING = 200;
+
+/**
+ * Deep merge for plain objects; arrays and other values are replaced.
+ * With `strict` (for designs from links and files), a value of the wrong type
+ * is ignored and the base value kept, strings are capped in length, and keys
+ * the base doesn't have may only hold plain values.
+ */
+export function merge(base, extra, strict = false) {
   if (extra === undefined) return structuredClone(base);
-  if (!isPlain(base) || !isPlain(extra)) return structuredClone(extra);
+  if (strict && !sameKind(base, extra)) return structuredClone(base);
+  if (!isPlain(base) || !isPlain(extra)) return strict ? capped(extra) : structuredClone(extra);
   const out = structuredClone(base);
-  for (const [k, v] of Object.entries(extra)) out[k] = k in out ? merge(out[k], v) : structuredClone(v);
+  for (const [k, v] of Object.entries(extra)) {
+    if (BAD_KEYS.has(k)) continue;
+    if (Object.hasOwn(out, k)) out[k] = merge(out[k], v, strict);
+    else if (!strict) out[k] = structuredClone(v);
+    else if (sameKind(null, v)) out[k] = capped(v);
+  }
   return out;
 }
-const isPlain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+export const isPlain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Does `v` have the same kind of value as `base`? null bases take any plain value. */
+function sameKind(base, v) {
+  if (base == null) return v === null || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
+  if (Array.isArray(base)) return Array.isArray(v);
+  if (isPlain(base)) return isPlain(v);
+  return typeof v === typeof base && (typeof v !== 'number' || Number.isFinite(v));
+}
+const capped = (v) => (typeof v === 'string' ? v.slice(0, MAX_STRING) : structuredClone(v));
 
 // ---------- DOM ----------
 /** Tiny element builder: h('button', { class: 'x', onclick }, 'Label'). */

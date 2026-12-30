@@ -1,7 +1,8 @@
 // Starts the app: loads your last design, builds the trays and inspector,
 // wires the top bar, keyboard shortcuts, drag-and-drop, saving and sharing.
 
-import { h, uid, debounce, merge, inkFor } from './util.js';
+import { h, uid, debounce, inkFor } from './util.js';
+import { cleanDesign } from './design.js';
 import * as C from './catalog.js';
 import { createStore } from './state.js';
 import { createStage } from './ui/stage.js';
@@ -18,14 +19,8 @@ import {
 const $ = (id) => document.getElementById(id);
 
 // ---------- design loading ----------
-/** Fill in anything missing (older saves, share links) and give items fresh ids. */
-function normalise(design, fresh = false) {
-  const d = merge(C.DEFAULT_DESIGN, design);
-  d.slots = Array.from({ length: 12 }, (_, i) => ({ ...C.slot('none'), ...(design.slots?.[i] || {}) }));
-  d.items = (design.items || []).map((it) => ({ ...it, id: fresh || !it.id ? uid() : it.id }));
-  if (fresh) delete d.id;
-  return d;
-}
+/** Fill in anything missing (older saves, share links), drop anything broken or tampered with. */
+const normalise = (design, fresh = false) => cleanDesign(design, { fresh });
 
 const store = createStore(normalise(C.DEFAULT_DESIGN, true));
 const app = {
@@ -255,7 +250,11 @@ async function openDesigns() {
   const fileIn = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
     const f = fileIn.files[0]; fileIn.value = '';
     if (!f) return;
-    try { app.loadDesign(await readDesignFile(f)); close(); app.toast('Design opened.'); } catch (e) { app.toast(e.message); }
+    try {
+      const { design, skipped } = await readDesignFile(f);
+      app.loadDesign(design); close();
+      app.toast(skipped ? `Design opened. ${skipped} picture${skipped > 1 ? 's' : ''} in it couldn't be used and ${skipped > 1 ? 'were' : 'was'} left out.` : 'Design opened.');
+    } catch (e) { app.toast(e.message); }
   } });
   const render = async () => {
     const all = await listDesigns().catch(() => []);
@@ -363,7 +362,7 @@ document.fonts.load('italic 500 20px "Cormorant Garamond"').then(fontsArrived, (
 async function start() {
   let initial = null;
   if (location.hash.startsWith('#d=')) {
-    try { initial = await decodeShare(location.hash.slice(3)); app.toast('Opened a shared design.'); } catch { app.toast('That share link looks broken.'); }
+    try { initial = await decodeShare(location.hash.slice(3)); app.toast('Opened a shared design.'); } catch (e) { app.toast(/too big/.test(e.message) ? e.message : 'That share link looks broken.'); }
     history.replaceState(null, '', location.pathname);
   }
   initial ??= await loadCurrent();
@@ -379,7 +378,7 @@ start();
 // pasting a share link into an open tab changes only the hash, so listen for it
 window.addEventListener('hashchange', async () => {
   if (!location.hash.startsWith('#d=')) return;
-  try { app.loadDesign(await decodeShare(location.hash.slice(3))); app.toast('Opened a shared design.'); } catch { app.toast('That share link looks broken.'); }
+  try { app.loadDesign(await decodeShare(location.hash.slice(3))); app.toast('Opened a shared design.'); } catch (e) { app.toast(/too big/.test(e.message) ? e.message : 'That share link looks broken.'); }
   history.replaceState(null, '', location.pathname);
 });
 window.__app = app; // handy for poking around in the browser console

@@ -127,8 +127,30 @@ export async function encodeShare(design) {
   const packed = await pipe(new TextEncoder().encode(json), new CompressionStream('deflate-raw'));
   return b64url(packed);
 }
+// A design is a few KB. These limits stop a tiny link that unzips into
+// gigabytes (a "zip bomb") from freezing the tab.
+const MAX_SHARE_CODE = 64 * 1024;
+const MAX_SHARE_JSON = 512 * 1024;
+/** Unzip, but give up as soon as the output passes `limit` bytes. */
+async function inflateCapped(bytes, limit) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const parts = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > limit) { await reader.cancel().catch(() => {}); throw new Error('That share link is too big to be a watch.'); }
+    parts.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+}
 export async function decodeShare(code) {
-  const bytes = await pipe(unb64url(code), new DecompressionStream('deflate-raw'));
+  if (code.length > MAX_SHARE_CODE) throw new Error('That share link is too big to be a watch.');
+  const bytes = await inflateCapped(unb64url(code), MAX_SHARE_JSON);
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
@@ -148,14 +170,30 @@ export async function designFile(design) {
   for (const id of ids) { const rec = await idb.get('assets', id).catch(() => null); if (rec) images[id] = rec.dataUrl; }
   return new Blob([JSON.stringify({ format: 'watch-design', v: 1, design, images }, null, 1)], { type: 'application/json' });
 }
+// Pictures in a design file must be packed inside it as data. A link to a
+// picture on another website would make the browser fetch it, telling that
+// site your IP address (and it would block Export PNG for the design).
+const PACKED_IMAGE = /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
+const ASSET_ID = /^img_[A-Za-z0-9_-]{1,60}$/; // the ids this app makes
+const MAX_DESIGN_FILE = 60 * 1024 * 1024;
+
+/** Read a design file. Returns the design and how many pictures were left out. */
 export async function readDesignFile(file) {
-  const data = JSON.parse(await file.text());
-  if (data.format !== 'watch-design' || !data.design) throw new Error('That file is not a watch design');
-  for (const [id, dataUrl] of Object.entries(data.images || {})) {
-    await idb.put('assets', { id, dataUrl });
-    assets.set(id, await loadImage(dataUrl));
+  if (file.size > MAX_DESIGN_FILE) throw new Error('That file is too big to be a watch design.');
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { throw new Error('That file is not a watch design.'); }
+  if (data?.format !== 'watch-design' || !data.design || typeof data.design !== 'object') throw new Error('That file is not a watch design.');
+  let skipped = 0;
+  const images = data.images && typeof data.images === 'object' ? Object.entries(data.images) : [];
+  for (const [id, dataUrl] of images) {
+    if (!ASSET_ID.test(id) || typeof dataUrl !== 'string' || !PACKED_IMAGE.test(dataUrl)) { skipped++; continue; }
+    try {
+      const img = await loadImage(dataUrl);
+      await idb.put('assets', { id, dataUrl });
+      assets.set(id, img);
+    } catch { skipped++; }
   }
   version++;
   assetEvents.dispatchEvent(new Event('change'));
-  return data.design;
+  return { design: data.design, skipped };
 }

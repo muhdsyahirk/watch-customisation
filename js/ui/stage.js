@@ -4,7 +4,8 @@
 
 import { polar, angleOf, angleDiff, clamp, uid } from '../util.js';
 import { Scene } from '../render/scene.js';
-import { buildGeometry } from '../geometry.js';
+import { buildGeometry, dateWindow, dayWindow, spotAngle } from '../geometry.js';
+import { WINDOW_SPOTS } from '../catalog.js';
 import { slotLayout, drawMarker } from '../render/markers.js';
 import { hitItem, itemBox } from '../render/items.js';
 import { pusherHitAreas } from '../render/case.js';
@@ -131,6 +132,9 @@ export function createStage(app, canvas, hintEl) {
       const it = d.items.find((i) => i.id === sel.id);
       if (it) box(it, g, time);
     }
+    const winOf = (which) => (which === 'day' ? dayWindow(d, g) : dateWindow(d, g));
+    if (sel?.type === 'window') winBox(winOf(sel.which), 1);
+    if (hover?.type === 'window' && !drag && !(sel?.type === 'window' && sel.which === hover.which)) winBox(winOf(hover.which), 0.45);
     if (hover && !drag && !(sel && hover.type === sel.type && (hover.i === sel.i && hover.id === sel.id))) {
       if (hover.type === 'slot') ring(slots[hover.i], 0.45, false, 0.45);
       if (hover.type === 'item') { const it = d.items.find((i) => i.id === hover.id); if (it) box(it, g, time, 0.45); }
@@ -155,6 +159,14 @@ export function createStage(app, canvas, hintEl) {
       if (strong) { ctx.fillStyle = 'rgba(210,56,31,0.12)'; ctx.fill(); }
       ctx.restore();
     }
+    function winBox(w, alpha) {
+      if (!w) return;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = ACCENT; ctx.lineWidth = 1.5 * px * dpr; ctx.setLineDash([3 * px * dpr, 2.5 * px * dpr]);
+      ctx.strokeRect(w.x - w.w / 2 - 0.55, w.y - w.h / 2 - 0.55, w.w + 1.1, w.h + 1.1);
+      ctx.restore();
+    }
     function cross(x, y) {
       ctx.strokeStyle = ACCENT; ctx.lineWidth = 1.5 * px * dpr;
       const k = 1.2;
@@ -177,6 +189,9 @@ export function createStage(app, canvas, hintEl) {
     for (const p of pusherHitAreas(g)) if (Math.hypot(x - p.x, y - p.y) < p.r) return { type: 'pusher', role: p.role };
     const e = env(watchTime({ pose: true }));
     for (let i = d.items.length - 1; i >= 0; i--) if (hitItem(ctx, rc0, d.items[i], e, g, x, y)) return { type: 'item', id: d.items[i].id };
+    for (const [which, win] of [['day', dayWindow(d, g)], ['date', dateWindow(d, g)]]) {
+      if (win && Math.abs(x - win.x) < win.w / 2 + 0.3 && Math.abs(y - win.y) < win.h / 2 + 0.3) return { type: 'window', which, win };
+    }
     let best = null, bestD = Infinity;
     for (const s of slots) {
       const dd = Math.hypot(x - s.x, y - s.y);
@@ -188,6 +203,14 @@ export function createStage(app, canvas, hintEl) {
     if (r < g.dial.dist(a)) return { type: 'dial' };
     if (r < g.caseShape.dist(a)) return { type: 'case' };
     return null;
+  }
+
+  /** The window spot (12, 1:30, 3…) closest in angle to a point. */
+  function nearestSpot(x, y) {
+    const a = angleOf(x, y);
+    let best = WINDOW_SPOTS[0][0], bestD = Infinity;
+    for (const [id] of WINDOW_SPOTS) { const dd = Math.abs(angleDiff(a, spotAngle(id))); if (dd < bestD) { bestD = dd; best = id; } }
+    return best;
   }
 
   function nearestSlot(x, y) {
@@ -229,6 +252,11 @@ export function createStage(app, canvas, hintEl) {
       drag = { kind: 'item', id: hit.id, off: [x - it.x, y - it.y], start, active: false };
       return;
     }
+    if (hit?.type === 'window') {
+      app.select({ type: 'window', which: hit.which });
+      drag = { kind: 'window', which: hit.which, off: [x - hit.win.x, y - hit.win.y], start, active: false };
+      return;
+    }
     if (hit?.type === 'slot') {
       app.select({ type: 'slot', i: hit.i });
       drag = hit.empty ? null : { kind: 'slot', i: hit.i, start, active: false, pos: [x, y] };
@@ -247,10 +275,10 @@ export function createStage(app, canvas, hintEl) {
     const [x, y] = toMm(e);
     if (!drag) {
       const h = hitTest(x, y);
-      const key = h ? `${h.type}|${h.i ?? ''}|${h.id ?? ''}` : '';
-      if (key !== (hover ? `${hover.type}|${hover.i ?? ''}|${hover.id ?? ''}` : '')) { hover = h; dirty = true; }
+      const keyOf = (o) => (o ? `${o.type}|${o.i ?? ''}|${o.id ?? ''}|${o.which ?? ''}` : '');
+      if (keyOf(h) !== keyOf(hover)) { hover = h; dirty = true; }
       canvas.style.cursor = !h ? 'grab' : h.type === 'pusher' ? 'pointer' : h.type === 'bezel' && bezelRotates(app.store.design, geo().g) ? 'alias'
-        : (h.type === 'item' || (h.type === 'slot' && !h.empty)) ? 'grab' : 'default';
+        : (h.type === 'item' || h.type === 'window' || (h.type === 'slot' && !h.empty)) ? 'grab' : 'default';
       return;
     }
     const moved = Math.hypot(e.clientX - drag.start.cx, e.clientY - drag.start.cy) > 3;
@@ -267,6 +295,27 @@ export function createStage(app, canvas, hintEl) {
         const [nx, ny] = snapPos(x - drag.off[0], y - drag.off[1]);
         app.store.change((d) => { const it = d.items.find((i) => i.id === drag.id); if (it) { it.x = +nx.toFixed(2); it.y = +ny.toFixed(2); } });
         canvas.style.cursor = 'grabbing';
+      }
+    } else if (drag.kind === 'window') {
+      if (!drag.active && moved) { drag.active = true; app.store.begin(); }
+      if (drag.active) {
+        const px = x - drag.off[0], py = y - drag.off[1];
+        const day = drag.which === 'day';
+        app.store.change((d) => {
+          if (e.shiftKey) {
+            d.comp[day ? 'dayPos' : 'datePos'] = 'free';
+            d.comp[day ? 'dayX' : 'dateX'] = +px.toFixed(2);
+            d.comp[day ? 'dayY' : 'dateY'] = +py.toFixed(2);
+          } else {
+            let spot = nearestSpot(px, py);
+            // the day dropped on the date's own spot goes beside it
+            if (day && spot === d.comp.datePos) spot = 'beside';
+            d.comp[day ? 'dayPos' : 'datePos'] = spot;
+          }
+        });
+        const pos = app.store.design.comp[day ? 'dayPos' : 'datePos'];
+        hint(pos === 'free' ? 'Free placement (Shift held)' : pos === 'beside' ? 'Beside the date · hold Shift to place freely' : `Snaps to ${WINDOW_SPOTS.find((w) => w[0] === pos)?.[1]} o'clock · hold Shift to place freely`);
+        dirty = true; canvas.style.cursor = 'grabbing';
       }
     } else if (drag.kind === 'slot') {
       if (!drag.active && moved) drag.active = true;
@@ -296,7 +345,7 @@ export function createStage(app, canvas, hintEl) {
   const finish = (e) => {
     if (!drag) return;
     const d0 = drag; drag = null; guides = []; hint('');
-    if (d0.kind === 'item' && d0.active) app.store.end();
+    if ((d0.kind === 'item' || d0.kind === 'window') && d0.active) app.store.end();
     else if (d0.kind === 'bezel') app.store.end();
     else if (d0.kind === 'pan' && !d0.active) { if (!d0.hit || d0.hit.type !== 'bezel') app.select(null); }
     else if (d0.kind === 'slot' && d0.active) {

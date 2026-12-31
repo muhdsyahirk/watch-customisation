@@ -79,9 +79,24 @@ function drawLug(ctx, rc, lug, metal, finish) {
 /** Integrated "shoulders" that carry the case into the bracelet. */
 function shoulders(g) {
   if (!g.integrated) return [];
-  const top = g.caseShape.dist(0), w0 = g.braceletW / 2 + 1.2 * g.k, w1 = g.braceletW / 2 + 0.2 * g.k;
-  const y0 = top * 0.55, y1 = g.attachY + 0.6 * g.k;
-  return [-1, 1].map((sy) => [[-w0, y0 * sy], [w0, y0 * sy], [w1, y1 * sy], [-w1, y1 * sy]]);
+  const k = g.k, w0 = g.braceletW / 2 + 1.0 * k, w1 = g.braceletW / 2 + 0.15 * k;
+  // where the case edge reaches the shoulder's width: the shoulder grows out of the case there
+  let yJ = g.caseShape.dist(0);
+  for (let a = 0; a <= 90; a += 0.5) {
+    const r = g.caseShape.dist(a), x = r * Math.sin(a * Math.PI / 180);
+    if (x >= w0) { yJ = r * Math.cos(a * Math.PI / 180); break; }
+  }
+  const y1 = g.attachY + 0.6 * k, yIn = yJ - 2.5 * k;
+  // sides curve in from the case towards the bracelet (sampled quadratic curve)
+  const side = [];
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10, cx = w1, cy = yJ + (y1 - yJ) * 0.25;
+    const x = (1 - t) ** 2 * w0 + 2 * (1 - t) * t * cx + t * t * w1;
+    const y = (1 - t) ** 2 * yJ + 2 * (1 - t) * t * cy + t * t * y1;
+    side.push([x, y]);
+  }
+  const outline = [[-w0, yIn], [w0, yIn], ...side, ...side.slice().reverse().map(([x, y]) => [-x, y])];
+  return [-1, 1].map((sy) => outline.map(([x, y]) => [x, y * sy]));
 }
 function ears(g) {
   if (!g.ears) return [];

@@ -105,7 +105,8 @@ const CASES = {
   square: (R, lw) => ({ caseShape: superShape(R * 0.95, R * 0.95, 6), bezelOuter: superShape(R * 0.87, R * 0.87, 5.5), lugs: 'short', l2l: 1.14 }),
   rectangle: (R, lw) => ({ caseShape: superShape(R * 0.66, R * 0.9, 9), bezelOuter: superShape(R * 0.6, R * 0.83, 8), lugs: 'brancard', l2l: 1.02 }),
   hexagon: (R, lw) => ({ caseShape: polygonShape(6, R * 1.06, 0), bezelOuter: circleShape(R * 0.88), lugs: 'standard', l2l: 1.2 }),
-  octagon: (R, lw) => ({ caseShape: superShape(R * 1.02, R * 0.97, 3.4), bezelOuter: polygonShape(8, R * 0.99, 22.5), lugs: 'integrated', integrated: true, l2l: 1.1 }),
+  // a round case under an eight-sided bezel; only a sliver of case shows round each flat
+  octagon: (R, lw) => ({ caseShape: circleShape(R * 1.01), bezelOuter: polygonShape(8, R * 0.975, 22.5), lugs: 'integrated', integrated: true, l2l: 1.1 }),
   porthole: (R, lw) => ({ caseShape: circleShape(R * 0.97), bezelOuter: superShape(R * 0.94, R * 0.86, 2.7), lugs: 'integrated', integrated: true, ears: true, l2l: 1.08 }),
   'round-integrated': (R, lw) => ({ caseShape: superShape(R * 1.02, R * 0.98, 2.7), bezelOuter: circleShape(R * 0.9), lugs: 'integrated', integrated: true, l2l: 1.1 }),
 };
@@ -117,6 +118,16 @@ export const BEZEL_WIDTH = {
   tachymeter: 3.4, twelve: 3.7, minimal: 3.3,
 };
 export const hasInsert = (type) => !['none', 'polished', 'fluted'].includes(type);
+
+// Cases whose bezel is round. Only these can wear a bezel with an insert
+// (dive, GMT, tachymeter…); the rest get thin, polished or fluted bezels.
+export const ROUND_BEZEL_CASES = new Set(CASE_SHAPES.filter((id) => CASES[id](20, 20).bezelOuter.kind === 'circle'));
+export const insertAllowed = (shape) => ROUND_BEZEL_CASES.has(shape);
+/** Swap an insert bezel for a polished one when the case can't take it. Changes d in place. */
+export function fitBezel(d) {
+  if (!insertAllowed(d.case.shape) && hasInsert(d.bezel.type)) { d.bezel.type = 'polished'; d.bezel.rotation = 0; }
+  return d;
+}
 
 /** Minute-track widths decide how far in the hour markers sit. */
 export const TRACK_WIDTH = { none: 0.35, ticks: 1.6, railroad: 1.75, dots: 1.3, numbers: 2.9, fifths: 2.0, h24: 1.6 };
@@ -188,42 +199,78 @@ export function subdials(d, g) {
   }
   const hasSecondsDial = out.some((s) => s.kind === 'seconds');
   if (!hasSecondsDial && d.comp.smallSeconds !== 'none') {
-    at(d.comp.smallSeconds === '9' ? 270 : 180, 0.5, 0.25, 'seconds');
+    const ang = { '9': 270, '3': 90 }[d.comp.smallSeconds] ?? 180;
+    at(ang, 0.5, 0.25, 'seconds', { style: d.comp.secondsStyle || 'sunken', small: true });
   }
   if (d.comp.power !== 'none') {
-    const ang = { '12': 0, '9': 270, '3': 90 }[d.comp.power] ?? 0;
-    at(ang, 0.5, 0.24, 'power');
+    const ang = { '12': 0, '9': 270, '3': 90, '6': 180 }[d.comp.power] ?? 0;
+    const style = d.comp.powerStyle || 'subdial';
+    if (style === 'fan') {
+      // a printed fan: the hand pivots low and sweeps an arc above it
+      const [x, y] = polar(R * 0.5, ang);
+      const r = R * 0.27;
+      out.push({ angle: ang, x, y: y + r * 0.45, r, kind: 'power', style, cx: x, cy: y });
+    } else if (style === 'linear') {
+      const [x, y] = polar(R * 0.52, ang);
+      out.push({ angle: ang, x, y, r: R * 0.2, kind: 'power', style, len: R * 0.36, hgt: R * 0.075 });
+    } else at(ang, 0.5, 0.24, 'power', { style: 'subdial' });
   }
   return out;
+}
+
+// Hour spots for windows, as watch angles.
+const SPOT_ANGLE = { '12': 0, '1.5': 45, '3': 90, '4.5': 135, '6': 180, '7.5': 225, '9': 270, '10.5': 315 };
+export const spotAngle = (pos) => SPOT_ANGLE[pos];
+
+/** Where a w × h window sits at a spot: just inside the minute track, without touching it. */
+function atSpot(g, angle, w, h) {
+  const u = g.u, a = angle * DEG;
+  const reach = (w / 2) * Math.abs(Math.sin(a)) + (h / 2) * Math.abs(Math.cos(a));
+  const r = g.dial.dist(angle) - g.trackW - 1.2 * u - reach;
+  const [x, y] = polar(r, angle);
+  return { x, y, w, h, angle };
+}
+/** Keep a freely placed window inside the dial. */
+function inside(g, x, y, w, h) {
+  const a = angleOf(x, y), r = Math.hypot(x, y), max = Math.max(0, g.dial.dist(a) - Math.hypot(w, h) / 2 - 0.3 * g.u);
+  if (r > max && r > 0) { x *= max / r; y *= max / r; }
+  return [x, y];
 }
 
 /** The date window (or none), placed where the design asks. */
 export function dateWindow(d, g) {
   if (d.comp.date === 'none') return null;
-  const pos = d.comp.datePos;
-  const angle = pos === '6' ? 180 : pos === '4.5' ? 135 : 90;
-  const u = g.u;
-  const w = 2.75 * u, hgt = 2.2 * u;
-  const r = g.dial.dist(angle) - g.trackW - 0.6 * u - (angle === 90 ? w / 2 : hgt / 2) - 0.6 * u;
-  const [x, y] = polar(r * (d.comp.dateInset ?? 1), angle);
-  return { x, y, w, h: hgt, angle };
+  const u = g.u, w = 2.75 * u, h = 2.2 * u, pos = d.comp.datePos;
+  if (pos === 'free') {
+    const [x, y] = inside(g, d.comp.dateX || 0, d.comp.dateY || 0, w, h);
+    return { x, y, w, h, angle: angleOf(x, y), free: true };
+  }
+  return atSpot(g, SPOT_ANGLE[pos] ?? 90, w, h);
 }
 export function dayWindow(d, g) {
   if (d.comp.date !== 'day-date') return null;
-  const u = g.u, dw = dateWindow(d, g);
-  // with the date at 3, the day sits right beside it, like most tool watches
-  if (dw && dw.angle === 90) {
-    const w = 4.4 * u;
-    return { x: dw.x - dw.w / 2 - w / 2 - 0.15 * u, y: dw.y, w, h: dw.h, angle: 90 };
+  const u = g.u, dw = dateWindow(d, g), pos = d.comp.dayPos || 'beside';
+  if (pos === 'free') {
+    const w = 4.4 * u, h = dw.h;
+    const [x, y] = inside(g, d.comp.dayX || 0, d.comp.dayY || 0, w, h);
+    return { x, y, w, h, angle: angleOf(x, y), free: true };
   }
-  // otherwise a wide window under the 12 o'clock marker
-  const w = 6.6 * u, hgt = 2.3 * u;
-  const r = g.dial.dist(0) - g.trackW - 4.3 * u - hgt / 2;
-  return { x: 0, y: -r, w, h: hgt, angle: 0 };
+  if (pos === '12' && d.comp.datePos !== '12') {
+    // a wide window tucked under the 12 o'clock marker, as on most day-date dials
+    const w = 6.6 * u, h = 2.3 * u;
+    const r = g.dial.dist(0) - g.trackW - 4.3 * u - h / 2;
+    return { x: 0, y: -r, w, h, angle: 0 };
+  }
+  if (pos !== 'beside' && SPOT_ANGLE[pos] != null && pos !== d.comp.datePos) return atSpot(g, SPOT_ANGLE[pos], 4.4 * u, dw.h);
+  // beside the date, on the side towards the centre of the dial
+  const w = 4.4 * u, gap = 0.15 * u;
+  const dir = Math.abs(dw.x) > 0.5 ? -Math.sign(dw.x) : -1;
+  return { x: dw.x + dir * (dw.w / 2 + w / 2 + gap), y: dw.y, w, h: dw.h, angle: dw.angle };
 }
 export function moonWindow(d, g) {
   if (d.comp.moon === 'none') return null;
-  const angle = d.comp.moon === '12' ? 0 : 180;
+  const angle = { '12': 0, '3': 90, '9': 270 }[d.comp.moon] ?? 180;
+  const style = d.comp.moonStyle || 'classic';
   const [x, y] = polar(g.dialR * 0.5, angle);
-  return { x, y, r: g.dialR * 0.27, angle };
+  return { x, y, r: g.dialR * (style === 'realistic' ? 0.21 : 0.27), angle, style };
 }

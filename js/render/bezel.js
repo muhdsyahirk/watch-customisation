@@ -195,7 +195,8 @@ export function drawBezel(ctx, rc, d, g, env) {
     const rim = 0.6 * g.k, lip = 0.2 * g.k;
     const outerI = outer.inset(rim), innerI = inner.inset(-lip);
     metalRing(ctx, rc, outer, inner, metal, d.case.finish === 'polished');
-    rimGrip(ctx, rc, outer, outerI, metal, B.rim);
+    // a fixed bezel (tachymeter) has nothing to grip
+    if (bezelRotates(d, g)) rimGrip(ctx, rc, outer, outerI, metal, B.rim);
     // the insert
     ctx.save();
     ring(ctx, outerI, innerI); ctx.clip('evenodd');
@@ -255,5 +256,5 @@ export function drawBezel(ctx, rc, d, g, env) {
   ctx.beginPath(); outer.trace(ctx); ctx.stroke();
 }
 
-/** Can this bezel turn? Only round ones with an insert. */
-export const bezelRotates = (d, g) => g.round && hasInsert(d.bezel.type);
+/** Can this bezel turn? Round ones with an insert, except the tachymeter, which is a fixed scale. */
+export function bezelRotates(d, g) { return g.round && hasInsert(d.bezel.type) && d.bezel.type !== 'tachymeter'; }

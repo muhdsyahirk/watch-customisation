@@ -2,8 +2,10 @@
 // then rotated to the time. Faceted styles (dauphine, alpha, leaf) have two
 // halves that swap light and dark as the hand turns — like the real thing.
 
-import { DEG, TAU, facing, rotateVec, lighten, darken } from '../util.js';
-import { metalAt, lumeOf, dropShadow, noShadow } from '../materials.js';
+import { DEG, TAU, facing, rotateVec, lighten, darken, polar, inkFor } from '../util.js';
+import { metalAt, lumeOf, dropShadow, noShadow, drawCentredTex, ringsTex } from '../materials.js';
+import { subColour } from './dial.js';
+import { fontCss, inPixels } from './textutil.js';
 
 const P = (...polys) => {
   const p = new Path2D();
@@ -294,6 +296,8 @@ function looks(d) {
 export function drawSubHands(ctx, rc, d, g, env, t, subs) {
   const lk = looks(d), lume = lumeOf(d);
   for (const s of subs) {
+    if (s.kind === 'seconds' && s.small && s.style === 'disc') { secondsDisc(ctx, rc, d, g, s, t.sec); continue; }
+    if (s.kind === 'power' && s.style === 'linear') { powerBar(ctx, rc, d, g, s, t.power); continue; }
     let angle = null;
     if (s.kind === 'seconds') angle = t.sec * 6;
     else if (s.kind === 'minutes30') angle = t.chronoMin * 12;
@@ -316,6 +320,58 @@ export function drawSubHands(ctx, rc, d, g, env, t, subs) {
       ctx.beginPath(); ctx.arc(s.x, s.y, 0.32 * w, 0, TAU); ctx.fill();
     }
   }
+}
+
+/** Small seconds on a disc that turns under a fixed red pointer. */
+function secondsDisc(ctx, rc, d, g, s, sec) {
+  if (rc.lumePass) return;
+  const u = g.u, r = s.r * 0.97, col = subColour(d), ink = inkFor(col);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU); ctx.clip();
+  ctx.fillStyle = col; ctx.fillRect(s.x - r, s.y - r, r * 2, r * 2);
+  drawCentredTex(ctx, rc, ringsTex(), r, 1.2, s.x, s.y);
+  ctx.translate(s.x, s.y);
+  ctx.rotate(-sec * 6 * DEG);
+  ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineCap = 'butt';
+  for (let k = 0; k < 60; k++) {
+    const [x0, y0] = polar(r - 0.2 * u, k * 6), [x1, y1] = polar(r - 0.2 * u - (k % 5 ? 0.4 : 0.75) * u, k * 6);
+    ctx.lineWidth = (k % 5 ? 0.05 : 0.12) * u;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  for (let n = 10; n <= 60; n += 10) {
+    const [x, y] = polar(r - 1.75 * u, n * 6);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(n * 6 * DEG);
+    inPixels(ctx, rc, 0, 0, 0, (px) => {
+      ctx.font = fontCss('Barlow Condensed', 0.95 * u * px, 600);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n % 60 || 60), 0, 0);
+    });
+    ctx.restore();
+  }
+  ctx.restore();
+  // the disc sits under the dial: a shadow from the opening's edge
+  const sh = ctx.createRadialGradient(s.x, s.y, r * 0.7, s.x, s.y, r);
+  sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.35)');
+  ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, TAU); ctx.fill();
+  // fixed pointer at the top of the opening
+  ctx.save();
+  dropShadow(ctx, rc, 0.15, 0.4);
+  ctx.fillStyle = '#c8382f';
+  const ty = s.y - r + 0.05 * u;
+  ctx.beginPath(); ctx.moveTo(s.x - 0.45 * u, ty - 0.2 * u); ctx.lineTo(s.x + 0.45 * u, ty - 0.2 * u); ctx.lineTo(s.x, ty + 0.75 * u); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+/** The filled bar of a linear power reserve. */
+function powerBar(ctx, rc, d, g, s, power) {
+  if (rc.lumePass) return;
+  const x0 = s.x - s.len / 2, y0 = s.y - s.hgt / 2, inset = s.hgt * 0.18;
+  const w = (s.len - 2 * inset) * power, h = s.hgt - 2 * inset;
+  const gr = ctx.createLinearGradient(0, y0 + inset, 0, y0 + inset + h);
+  gr.addColorStop(0, metalAt(d.hands.metal || 'steel', 0.95)); gr.addColorStop(0.5, metalAt(d.hands.metal || 'steel', 0.6)); gr.addColorStop(1, metalAt(d.hands.metal || 'steel', 0.3));
+  ctx.fillStyle = gr;
+  ctx.beginPath(); ctx.roundRect(x0 + inset, y0 + inset, w, h, h / 2); ctx.fill();
+  ctx.fillStyle = '#c8382f';
+  ctx.beginPath(); ctx.roundRect(x0 + inset, y0 + inset, Math.min(w, h * 1.6), h, h / 2); ctx.fill();
 }
 
 /** The main hands, from the bottom one up: GMT, hour, minute, seconds, then the cap. */

@@ -8,6 +8,7 @@ import { createControls } from './controls.js';
 import { thumbCanvas, renderThumb, renderMarkerThumb, FRAMES } from './thumbs.js';
 import { addImageFile, assets } from '../storage.js';
 import { METALS, LUME } from '../materials.js';
+import { fitBezel, insertAllowed, hasInsert } from '../geometry.js';
 
 export const TABS = [
   ['presets', 'Presets'],
@@ -27,7 +28,7 @@ const section = (title, ...kids) => h('section', { class: 'tray-section' }, titl
 const note = (text) => h('p', { class: 'note' }, text);
 
 /** A grid of rendered option tiles. */
-function tiles(app, options, { frame = FRAMES.head, cols = 3, make, isOn, apply, label = (o) => o[1], payloadKind = 'apply', marker }) {
+function tiles(app, options, { frame = FRAMES.head, cols = 3, make, isOn, isHidden, apply, label = (o) => o[1], payloadKind = 'apply', marker }) {
   const grid = h('div', { class: `tiles cols-${cols}` });
   const size = cols === 2 ? 136 : 90;
   const entries = options.map((opt) => {
@@ -44,7 +45,8 @@ function tiles(app, options, { frame = FRAMES.head, cols = 3, make, isOn, apply,
     const d = app.store.design;
     for (const e of entries) {
       e.tile.classList.toggle('on', !!isOn?.(d, e.opt));
-      if (make) renderThumb(e.c, make(d, e.opt), frame);
+      e.tile.hidden = !!isHidden?.(d, e.opt);
+      if (make && !e.tile.hidden) renderThumb(e.c, make(d, e.opt), frame);
     }
   };
   grid.refresh = refresh;
@@ -66,6 +68,13 @@ function newMarker(d, type, prev, sel) {
     finish: type === 'stick' || type === 'dot' || type === 'roman' ? (keepFinish.finish === 'applied' && type !== 'roman' ? 'printed' : info.finish) : info.finish,
     lume: info.lume ? true : type === 'dot' || type === 'arabic' ? !!keepFinish.lume && keepFinish.finish === 'printed' : false,
   });
+}
+
+/** Day window position; only shown when the watch has a day window. */
+function dayPosField(K) {
+  const f = K.field('Day position', K.segmented('comp.dayPos', C.DAY_POS));
+  K.reg((d) => { f.hidden = d.comp.date !== 'day-date'; });
+  return f;
 }
 
 const LAYOUTS = [
@@ -95,9 +104,9 @@ const BUILD = {
 
   case(app, K) {
     const grid = tiles(app, C.CASES, {
-      make: (d, [id]) => variant(d, (x) => { x.case.shape = id; }),
+      make: (d, [id]) => variant(d, (x) => { x.case.shape = id; fitBezel(x); }),
       isOn: (d, [id]) => d.case.shape === id,
-      apply: ([id]) => app.store.change((d) => { d.case.shape = id; }),
+      apply: ([id]) => app.store.change((d) => { d.case.shape = id; fitBezel(d); }),
     });
     return [
       section('Shape', grid),
@@ -116,23 +125,33 @@ const BUILD = {
     const grid = tiles(app, C.BEZELS, {
       make: (d, [id]) => variant(d, (x) => { x.bezel.type = id; x.bezel.rotation = 0; }),
       isOn: (d, [id]) => d.bezel.type === id,
-      apply: ([id]) => app.store.change((d) => { d.bezel.type = id; }),
+      // bezels with an insert need a round bezel opening
+      isHidden: (d, [id]) => hasInsert(id) && !insertAllowed(d.case.shape),
+      apply: ([id]) => app.store.change((d) => { if (hasInsert(id) && !insertAllowed(d.case.shape)) return; d.bezel.type = id; if (id === 'tachymeter') d.bezel.rotation = 0; }),
     });
+    const shapeNote = note('');
+    K.reg((d) => {
+      shapeNote.textContent = insertAllowed(d.case.shape)
+        ? 'Drag the bezel on the watch to turn it. Dive bezels only turn anticlockwise. The tachymeter is a fixed scale.'
+        : 'This case shape has a shaped bezel, so it takes a thin, polished or fluted one. Pick a round case for dive, GMT and other turning bezels.';
+    });
+    const insertOnly = (el) => { K.reg((d) => { el.hidden = !hasInsert(d.bezel.type); }); return el; };
+    const turnOnly = (el) => { K.reg((d) => { el.hidden = !hasInsert(d.bezel.type) || d.bezel.type === 'tachymeter'; }); return el; };
     return [
-      section('Type', grid, note('Drag the bezel on the watch to turn it. Dive bezels only turn anticlockwise.')),
-      section('Insert',
+      section('Type', grid, shapeNote),
+      insertOnly(section('Insert',
         K.field('Material', K.segmented('bezel.material', C.INSERT_MATERIALS)),
         K.field('Colour', K.swatches('bezel.insert', C.INSERT_COLORS)),
         K.field('Second half', K.swatches('bezel.insert2', C.INSERT_COLORS), { hint: 'GMT bezels' }),
         K.field('First 15 minutes', K.swatches('bezel.accent', C.INSERT_COLORS, { none: true })),
         K.field('Numerals', K.swatches('bezel.numerals', C.INK_COLORS)),
         K.field('Font', K.select('bezel.font', C.FONTS.map(([f]) => [f, f]), { fontPreview: true })),
-        K.field('Lume pip', K.segmented('bezel.pip', C.PIPS))),
+        K.field('Lume pip', K.segmented('bezel.pip', C.PIPS)))),
       section('Ring',
-        K.field('Grip', K.segmented('bezel.rim', C.RIMS)),
-        K.field('Clicks per turn', K.segmented('bezel.clicks', [[60, '60'], [120, '120']], { onPick: (v) => app.store.change((d) => { d.bezel.clicks = +v; }) })),
+        turnOnly(K.field('Grip', K.segmented('bezel.rim', C.RIMS))),
+        turnOnly(K.field('Clicks per turn', K.segmented('bezel.clicks', [[60, '60'], [120, '120']], { onPick: (v) => app.store.change((d) => { d.bezel.clicks = +v; }) }))),
         K.field('Screws', K.segmented('bezel.screws', [[0, 'None'], [4, '4'], [6, '6'], [8, '8']], { onPick: (v) => app.store.change((d) => { d.bezel.screws = +v; }) })),
-        h('button', { class: 'btn', onclick: () => app.store.change((d) => { d.bezel.rotation = 0; }) }, 'Reset bezel position')),
+        turnOnly(h('button', { class: 'btn', onclick: () => app.store.change((d) => { d.bezel.rotation = 0; }) }, 'Reset bezel position'))),
     ];
   },
 
@@ -296,20 +315,32 @@ const BUILD = {
   },
 
   comp(app, K) {
+    // the style rows only matter once the complication is on
+    const when = (path, el) => { K.reg((d) => { el.hidden = getPath(d, path) === 'none'; }); return el; };
     return [
       section('Date',
         K.segmented('comp.date', C.DATES),
-        K.field('Position', K.segmented('comp.datePos', C.DATE_POS)),
-        K.field('Wheel', K.segmented('comp.dateWheel', [['white', 'White'], ['black', 'Black']])),
-        K.toggle('comp.dateFrame', 'Polished frame'),
-        K.field('Font', K.select('comp.dateFont', C.FONTS.map(([f]) => [f, f]), { fontPreview: true }))),
+        when('comp.date', h('div', { class: 'stack' },
+          K.field('Date position', K.segmented('comp.datePos', C.DATE_POS)),
+          dayPosField(K),
+          note('Or drag the window on the watch: it snaps to these spots. Hold Shift to put it anywhere.'),
+          K.field('Wheel', K.segmented('comp.dateWheel', [['white', 'White'], ['black', 'Black']])),
+          K.toggle('comp.dateFrame', 'Polished frame'),
+          K.field('Font', K.select('comp.dateFont', C.FONTS.map(([f]) => [f, f]), { fontPreview: true }))))),
       section('Chronograph',
         K.field('Layout', K.select('comp.chrono', C.CHRONOS)),
         K.field('Subdial colour', K.swatches('comp.subColor', C.DIAL_COLORS.slice(0, 14), { none: true }), { hint: 'none = match dial' }),
         note('Click the top pusher to start/stop, the bottom one to reset.')),
-      section('Small seconds', K.segmented('comp.smallSeconds', C.SMALL_SECONDS)),
-      section('Moon phase', K.segmented('comp.moon', C.MOONS), note('Shows tonight\'s real moon.')),
-      section('Power reserve', K.segmented('comp.power', C.POWERS)),
+      section('Small seconds',
+        K.segmented('comp.smallSeconds', C.SMALL_SECONDS),
+        when('comp.smallSeconds', K.field('Style', K.segmented('comp.secondsStyle', C.SECONDS_STYLES)))),
+      section('Moon phase',
+        K.segmented('comp.moon', C.MOONS),
+        when('comp.moon', K.field('Style', K.segmented('comp.moonStyle', C.MOON_STYLES))),
+        note('Shows tonight\'s real moon.')),
+      section('Power reserve',
+        K.segmented('comp.power', C.POWERS),
+        when('comp.power', K.field('Style', K.segmented('comp.powerStyle', C.POWER_STYLES)))),
       section('GMT', K.toggle('comp.gmt', 'GMT hand'), note('Style it under Hands.')),
     ];
   },
@@ -409,6 +440,20 @@ export function buildInspector(app) {
       h('button', { class: 'chip', onclick: () => copyTo((j) => j % 3 === 0) }, 'Use on 12, 3, 6, 9'),
       h('button', { class: 'chip', onclick: () => copyTo((j) => j % 3 !== 0) }, 'Use on the others'),
       h('button', { class: 'chip danger', onclick: () => app.store.change((dd) => { dd.slots[i] = C.slot('none'); }) }, 'Remove')));
+    return root;
+  }
+
+  if (sel?.type === 'window') {
+    const day = sel.which === 'day';
+    add(h('h2', {}, day ? 'Day window' : 'Date window'),
+      day ? K.field('Position', K.segmented('comp.dayPos', C.DAY_POS)) : K.field('Position', K.segmented('comp.datePos', C.DATE_POS)),
+      note('Drag the window on the watch to move it. It snaps to these spots; hold Shift to put it anywhere.'),
+      K.field('Wheel', K.segmented('comp.dateWheel', [['white', 'White'], ['black', 'Black']])),
+      K.toggle('comp.dateFrame', 'Polished frame'),
+      K.field('Font', K.select('comp.dateFont', C.FONTS.map(([f]) => [f, f]), { fontPreview: true })),
+      h('div', { class: 'chips' },
+        day ? h('button', { class: 'chip', onclick: () => app.store.change((dd) => { dd.comp.dayPos = 'beside'; }) }, 'Put it beside the date') : null,
+        h('button', { class: 'chip danger', onclick: () => app.deleteSelection() }, day ? 'Remove the day' : 'Remove the date')));
     return root;
   }
 

@@ -58,6 +58,7 @@ function inspectorShape() {
   const d = store.design, sel = app.ui.selection;
   if (!sel) return 'none';
   if (sel.type === 'slot') { const s = d.slots[sel.i]; return `slot|${sel.i}|${s?.type}|${s?.finish}`; }
+  if (sel.type === 'window') return `window|${sel.which}|${d.comp.date}`;
   const it = d.items.find((x) => x.id === sel.id);
   return it ? `item|${it.id}|${it.kind}|${it.type || ''}|${it.finish}|${d.items.indexOf(it)}` : 'gone';
 }
@@ -71,11 +72,14 @@ function refreshInspector(force = false) {
 
 app.select = (sel) => {
   if (sel?.type === 'item' && !store.design.items.some((i) => i.id === sel.id)) sel = null;
+  if (sel?.type === 'window' && !windowExists(store.design, sel.which)) sel = null;
   app.ui.selection = sel;
   refreshInspector(true);
   if (app.ui.tab === 'markers') tray?.refresh();
   stage.invalidate();
 };
+
+function windowExists(d, which) { return which === 'day' ? d.comp.date === 'day-date' : d.comp.date !== 'none'; }
 
 // ---------- warnings ----------
 const scratch = document.createElement('canvas').getContext('2d');
@@ -98,6 +102,7 @@ const autosave = debounce(() => saveCurrent(store.design), 700);
 store.subscribe((d, why) => {
   stage.invalidate();
   if (app.ui.selection?.type === 'item' && !d.items.some((i) => i.id === app.ui.selection.id)) app.ui.selection = null;
+  if (app.ui.selection?.type === 'window' && !windowExists(d, app.ui.selection.which)) app.ui.selection = null;
   tray?.controls.sync();
   refreshInspector(why === 'undo' || why === 'redo' || why === 'replace');
   refreshThumbs();
@@ -142,6 +147,9 @@ app.randomise = () => {
   if (Math.random() < 0.5 && C.BEZELS.length) base.bezel.insert = pick(C.INSERT_COLORS);
   if (!buildGeometry(base).integrated) base.bracelet.type = pick(C.BRACELETS.filter(([id]) => !id.startsWith('integrated')))[0];
   base.bracelet.color = pick(C.STRAP_COLORS);
+  base.comp.secondsStyle = pick(C.SECONDS_STYLES)[0];
+  base.comp.moonStyle = pick(C.MOON_STYLES)[0];
+  base.comp.powerStyle = pick(C.POWER_STYLES)[0];
   // let the warning fixes tidy up any clashes (a marker under the date, etc.)
   for (let pass = 0; pass < 4; pass++) {
     const fixes = checkDesign(base, buildGeometry(base), scratch).filter((w) => w.fix);
@@ -156,8 +164,9 @@ app.deleteSelection = () => {
   const sel = app.ui.selection;
   if (!sel) return;
   if (sel.type === 'item') store.change((d) => { d.items = d.items.filter((i) => i.id !== sel.id); });
+  else if (sel.type === 'window') store.change((d) => { d.comp.date = sel.which === 'day' ? 'date' : 'none'; });
   else store.change((d) => { d.slots[sel.i] = C.slot('none'); });
-  if (sel.type === 'item') app.select(null);
+  if (sel.type !== 'slot') app.select(null);
 };
 app.duplicateSelection = () => {
   const sel = app.ui.selection;

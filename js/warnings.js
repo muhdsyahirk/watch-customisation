@@ -1,7 +1,6 @@
 // "Allow, but warn": nothing is ever blocked, but combinations that real
 // watches rarely have get a short note, often with a one-click fix.
 
-import { hasInsert } from './geometry.js';
 import { subdials, dateWindow, dayWindow, moonWindow } from './geometry.js';
 import { slotLayout } from './render/markers.js';
 import { isStrap, isIntegratedBracelet } from './catalog.js';
@@ -19,10 +18,6 @@ export function checkDesign(d, g, ctx) {
   const out = [];
   const add = (id, text, fix) => out.push({ id, text, fix });
 
-  if (hasInsert(d.bezel.type) && !g.round) {
-    add('bezel-shape', 'Rotating bezels are almost always round. On this case shape it stays fixed.',
-      { label: 'Use a polished bezel', apply: (x) => { x.bezel.type = 'polished'; } });
-  }
   if (d.bezel.type === 'tachymeter' && d.comp.chrono === 'none') {
     add('tachy', 'A tachymeter scale only works with a chronograph.', { label: 'Add a chronograph', apply: (x) => { x.comp.chrono = 'tri'; } });
   }
@@ -63,8 +58,15 @@ export function checkDesign(d, g, ctx) {
         { label: 'Remove that marker', apply: (x) => { for (const s of hit) x.slots[s.i].type = 'none'; } });
     }
     if (discs.some((c) => rectCircle(win, c))) {
-      add('date-sub-' + label, `The ${label} window runs into a subdial.`, { label: 'Move date to 4:30', apply: (x) => { x.comp.datePos = '4.5'; } });
+      add('date-sub-' + label, `The ${label} window runs into a subdial.`, label === 'date'
+        ? { label: 'Move date to 4:30', apply: (x) => { x.comp.datePos = '4.5'; } }
+        : { label: 'Put the day beside the date', apply: (x) => { x.comp.dayPos = 'beside'; } });
     }
+  }
+
+  const dw = dateWindow(d, g), yw = dayWindow(d, g);
+  if (dw && yw && Math.abs(dw.x - yw.x) < (dw.w + yw.w) / 2 && Math.abs(dw.y - yw.y) < (dw.h + yw.h) / 2) {
+    add('day-date-overlap', 'The day and date windows overlap.', { label: 'Put the day beside the date', apply: (x) => { x.comp.dayPos = 'beside'; } });
   }
 
   // proportions and pairings

@@ -90,11 +90,17 @@ export const NATO_STRIPES = [['solid', 'Solid'], ['centre', 'Centre stripe'], ['
 export const LUME_COLORS = [['c3', 'C3 green'], ['bgw9', 'BGW9 blue'], ['vintage', 'Vintage'], ['white', 'Old radium'], ['orange', 'Orange']];
 
 export const DATES = [['none', 'None'], ['date', 'Date'], ['day-date', 'Day + date']];
-export const DATE_POS = [['3', '3 o\'clock'], ['4.5', '4:30'], ['6', '6 o\'clock']];
+// Fixed spots a date or day window can snap to (hours; 4.5 = 4:30). 'free' = dragged anywhere.
+export const WINDOW_SPOTS = [['12', '12'], ['1.5', '1:30'], ['3', '3'], ['4.5', '4:30'], ['6', '6'], ['7.5', '7:30'], ['9', '9'], ['10.5', '10:30']];
+export const DATE_POS = WINDOW_SPOTS;
+export const DAY_POS = [['beside', 'Beside the date'], ...WINDOW_SPOTS];
 export const CHRONOS = [['none', 'None'], ['tri', '3 subdials (3·6·9)'], ['bi', '2 subdials (3·9)'], ['bi-vertical', '2 subdials (12·6)']];
-export const SMALL_SECONDS = [['none', 'None'], ['6', 'At 6'], ['9', 'At 9']];
-export const MOONS = [['none', 'None'], ['6', 'At 6'], ['12', 'At 12']];
-export const POWERS = [['none', 'None'], ['12', 'At 12'], ['9', 'At 9'], ['3', 'At 3']];
+export const SMALL_SECONDS = [['none', 'None'], ['6', 'At 6'], ['9', 'At 9'], ['3', 'At 3']];
+export const SECONDS_STYLES = [['sunken', 'Sunken subdial'], ['printed', 'Printed ring'], ['disc', 'Turning disc']];
+export const MOONS = [['none', 'None'], ['6', 'At 6'], ['12', 'At 12'], ['9', 'At 9'], ['3', 'At 3']];
+export const MOON_STYLES = [['classic', 'Classic window'], ['realistic', 'Realistic moon'], ['age', 'Moon-age pointer']];
+export const POWERS = [['none', 'None'], ['12', 'At 12'], ['9', 'At 9'], ['3', 'At 3'], ['6', 'At 6']];
+export const POWER_STYLES = [['subdial', 'Subdial'], ['fan', 'Printed fan'], ['linear', 'Linear gauge']];
 
 export const FONTS = [
   ['Cinzel', 'serif'], ['Playfair Display', 'serif'], ['Cormorant Garamond', 'serif'], ['Bodoni Moda', 'serif'],
@@ -159,8 +165,10 @@ export const DEFAULT_DESIGN = {
   hands: { style: 'mercedes', finish: 'metal', metal: 'steel', paint: '#f2f1ec', lume: true, seconds: 'lollipop', secondsColor: '#f2f1ec', secondsTip: null, gmtColor: '#c8382f' },
   lume: { color: 'c3' },
   comp: {
-    date: 'date', datePos: '3', dateWheel: 'white', dateFrame: true, dateFont: 'Archivo',
-    chrono: 'none', subColor: null, smallSeconds: 'none', moon: 'none', power: 'none', gmt: false, gmtOffset: 0,
+    date: 'date', datePos: '3', dateX: 0, dateY: 0, dayPos: 'beside', dayX: 0, dayY: 0,
+    dateWheel: 'white', dateFrame: true, dateFont: 'Archivo',
+    chrono: 'none', subColor: null, smallSeconds: 'none', secondsStyle: 'sunken',
+    moon: 'none', moonStyle: 'classic', power: 'none', powerStyle: 'subdial', gmt: false, gmtOffset: 0,
   },
   crystal: { type: 'flat', ar: 'blue', cyclops: true },
   bracelet: { type: 'oyster', material: null, color: '#161618', color2: '#c9b593', color3: '#1c2740', stitch: '#e8e2d4', texture: 'smooth', stripes: 'solid', taper: 0.15 },

@@ -337,17 +337,23 @@ export function subColour(d) {
   return lum(d.dial.color) > 0.5 ? darken(d.dial.color, 0.05) : lighten(d.dial.color, 0.04);
 }
 function drawSubdial(ctx, rc, d, g, s) {
-  const col = subColour(d), u = g.u;
+  if (s.kind === 'power' && s.style === 'fan') return powerFan(ctx, rc, d, g, s);
+  if (s.kind === 'power' && s.style === 'linear') return powerLinear(ctx, rc, d, g, s);
+  if (s.small && s.style === 'disc') return secondsAperture(ctx, rc, d, g, s);
+  const printed = s.small && s.style === 'printed';
+  const col = printed ? d.dial.color : subColour(d), u = g.u;
   const trace = (c) => { c.moveTo(s.x + s.r, s.y); c.arc(s.x, s.y, s.r, 0, TAU); };
-  ctx.save();
-  ctx.beginPath(); trace(ctx); ctx.clip();
-  ctx.fillStyle = col; ctx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
-  // "azurage": fine concentric grooves that shimmer
-  drawCentredTex(ctx, rc, ringsTex(), s.r, 1.6, s.x, s.y);
-  sunburst(ctx, rc, col, s.r, 0.25, s.x, s.y);
-  ctx.restore();
-  innerShadow(ctx, rc, trace, { blur: 0.45, dx: 0.12, dy: 0.18, strength: 0.55 });
-  const ink = inkFor(col);
+  if (!printed) {
+    ctx.save();
+    ctx.beginPath(); trace(ctx); ctx.clip();
+    ctx.fillStyle = col; ctx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
+    // "azurage": fine concentric grooves that shimmer
+    drawCentredTex(ctx, rc, ringsTex(), s.r, 1.6, s.x, s.y);
+    sunburst(ctx, rc, col, s.r, 0.25, s.x, s.y);
+    ctx.restore();
+    innerShadow(ctx, rc, trace, { blur: 0.45, dx: 0.12, dy: 0.18, strength: 0.55 });
+  }
+  const ink = printed ? d.track.color || inkFor(col) : inkFor(col);
   ctx.strokeStyle = ink; ctx.fillStyle = ink;
   ctx.lineWidth = 0.07 * u;
   ctx.beginPath(); ctx.arc(s.x, s.y, s.r - 0.08 * u, 0, TAU); ctx.stroke();
@@ -362,7 +368,13 @@ function drawSubdial(ctx, rc, d, g, s) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, 0);
     });
   };
-  if (s.kind === 'seconds') {
+  if (s.kind === 'seconds' && printed) {
+    // a printed railroad ring straight on the dial, no recess
+    ctx.lineWidth = 0.06 * u;
+    ctx.beginPath(); ctx.arc(s.x, s.y, s.r - 0.75 * u, 0, TAU); ctx.stroke();
+    for (let k = 0; k < 60; k++) tick(k * 6, k % 5 ? 0.6 * u : 1.0 * u, k % 5 ? 0.05 * u : 0.13 * u);
+    [[15, 90], [30, 180], [45, 270], [60, 0]].forEach(([n, a]) => label(a, String(n), 2.0 * u));
+  } else if (s.kind === 'seconds') {
     for (let k = 0; k < 60; k++) tick(k * 6, k % 5 ? 0.35 * u : 0.65 * u, k % 5 ? 0.05 * u : 0.12 * u);
     [[20, 120], [40, 240], [60, 0]].forEach(([n, a]) => label(a, String(n), 1.55 * u));
   } else if (s.kind === 'minutes30') {
@@ -381,6 +393,72 @@ function drawSubdial(ctx, rc, d, g, s) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('RESERVE', 0, 0);
     });
   }
+}
+
+/** Small seconds on a turning disc: here only the opening it turns in (the disc is in hands.js). */
+function secondsAperture(ctx, rc, d, g, s) {
+  const u = g.u, metal = d.slots.find((x) => x && x.finish === 'applied')?.metal || 'steel';
+  const trace = (c) => { c.moveTo(s.x + s.r, s.y); c.arc(s.x, s.y, s.r, 0, TAU); };
+  ctx.save(); ctx.beginPath(); trace(ctx); ctx.fillStyle = '#0c0c0d'; ctx.fill(); ctx.restore();
+  // a thin polished frame round the opening
+  ctx.save();
+  dropShadow(ctx, rc, 0.15, 0.4);
+  ctx.lineWidth = 0.42 * u;
+  ctx.strokeStyle = polishedLinear(ctx, metal, s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r, 2);
+  ctx.beginPath(); ctx.arc(s.x, s.y, s.r + 0.1 * u, 0, TAU); ctx.stroke();
+  ctx.restore();
+}
+
+/** Power reserve printed as a fan on the dial; the hand pivots at (s.x, s.y). */
+function powerFan(ctx, rc, d, g, s) {
+  const u = g.u, ink = d.track.color || inkFor(d.dial.color);
+  const at = (a, r) => { const [x, y] = polar(r, a); return [s.x + x, s.y + y]; };
+  ctx.save();
+  ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineCap = 'butt';
+  // the scale: a thin arc with ticks, the last fifth in red
+  ctx.lineWidth = 0.08 * u;
+  ctx.beginPath(); ctx.arc(s.x, s.y, s.r, (-150) * DEG, (-30) * DEG); ctx.stroke();
+  for (let k = 0; k <= 12; k++) {
+    const a = -60 + k * 10, len = k % 3 ? 0.45 * u : 0.85 * u;
+    ctx.lineWidth = k % 3 ? 0.07 * u : 0.14 * u;
+    ctx.strokeStyle = k <= 2 ? '#c8382f' : ink;
+    const [x0, y0] = at(a, s.r), [x1, y1] = at(a, s.r + len);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  }
+  const label = (txt, x, y, size, weight = 600, col = ink) => inPixels(ctx, rc, x, y, 0, (px) => {
+    ctx.font = fontCss('Barlow Condensed', size * px, weight); ctx.fillStyle = col;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, 0);
+  });
+  label('0', ...at(-60, s.r + 1.7 * u), 0.9 * u, 600, '#c8382f');
+  label('48', ...at(60, s.r + 1.8 * u), 0.9 * u);
+  label('RESERVE', s.x, s.y + 2.1 * u, 0.62 * u, 500);
+  ctx.restore();
+}
+
+/** Power reserve as a straight gauge: a slot with a scale; the bar is drawn in hands.js. */
+function powerLinear(ctx, rc, d, g, s) {
+  const u = g.u, ink = d.track.color || inkFor(d.dial.color);
+  const x0 = s.x - s.len / 2, y0 = s.y - s.hgt / 2;
+  const slot = (c) => c.roundRect(x0, y0, s.len, s.hgt, s.hgt / 2);
+  ctx.save();
+  ctx.beginPath(); slot(ctx); ctx.fillStyle = darken(d.dial.color, 0.55); ctx.fill();
+  ctx.restore();
+  innerShadow(ctx, rc, slot, { blur: 0.25, dx: 0.06, dy: 0.1, strength: 0.7 });
+  ctx.save();
+  ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineCap = 'butt';
+  for (let k = 0; k <= 8; k++) {
+    const x = x0 + s.hgt / 2 + ((s.len - s.hgt) * k) / 8, len = k % 2 ? 0.4 * u : 0.75 * u;
+    ctx.lineWidth = k % 2 ? 0.07 * u : 0.13 * u;
+    ctx.beginPath(); ctx.moveTo(x, y0 - 0.35 * u); ctx.lineTo(x, y0 - 0.35 * u - len); ctx.stroke();
+  }
+  const label = (txt, x, y, size, weight = 600) => inPixels(ctx, rc, x, y, 0, (px) => {
+    ctx.font = fontCss('Barlow Condensed', size * px, weight);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, 0, 0);
+  });
+  label('0', x0 - 0.9 * u, s.y, 0.85 * u);
+  label('48', x0 + s.len + 1.2 * u, s.y, 0.85 * u);
+  label('POWER RESERVE', s.x, s.y + s.hgt / 2 + 1.0 * u, 0.6 * u, 500);
+  ctx.restore();
 }
 
 // ---------- windows: date, day, moon ----------
@@ -422,6 +500,113 @@ function windowFrame(ctx, rc, d, win) {
   ctx.roundRect(win.x - win.w / 2, win.y - win.h / 2, win.w, win.h, 0.22);
   ctx.fillStyle = polishedLinear(ctx, metal, win.x - win.w / 2, win.y - win.h / 2, win.x + win.w / 2, win.y + win.h / 2, 2);
   ctx.fill('evenodd');
+  ctx.restore();
+}
+
+/** A grey, cratered moon of radius r at (x, y), lit as it is tonight. */
+function realMoon(ctx, x, y, r, phase, earthshine = 0.16) {
+  const surface = (light) => {
+    const gr = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.1, x, y, r);
+    gr.addColorStop(0, mix('#0d0f14', '#f1efe6', light)); gr.addColorStop(0.7, mix('#0d0f14', '#cfccc2', light)); gr.addColorStop(1, mix('#0d0f14', '#8f8c84', light));
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    // the dark "seas" and a few craters, always in the same places
+    const rand = rng(77);
+    for (let i = 0; i < 7; i++) {
+      const a = rand() * TAU, dd = rand() * r * 0.6, rr = r * (0.12 + rand() * 0.2);
+      ctx.fillStyle = `rgba(60,60,70,${0.22 * light})`;
+      ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * dd, y + Math.sin(a) * dd, rr, rr * (0.6 + rand() * 0.4), rand() * 3, 0, TAU); ctx.fill();
+    }
+    for (let i = 0; i < 14; i++) {
+      const a = rand() * TAU, dd = Math.sqrt(rand()) * r * 0.85, rr = r * (0.03 + rand() * 0.05);
+      const cx = x + Math.cos(a) * dd, cy = y + Math.sin(a) * dd;
+      ctx.fillStyle = `rgba(40,40,48,${0.25 * light})`; ctx.beginPath(); ctx.arc(cx, cy, rr, 0, TAU); ctx.fill();
+      ctx.fillStyle = `rgba(255,255,255,${0.25 * light})`; ctx.beginPath(); ctx.arc(cx + rr * 0.25, cy + rr * 0.3, rr * 0.55, 0, TAU); ctx.fill();
+    }
+  };
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.clip();
+  surface(earthshine);
+  // the lit part: bounded by the limb on one side and the terminator ellipse on the other
+  const k = Math.cos(phase * TAU), waxing = phase < 0.5;
+  ctx.translate(x, y);
+  if (!waxing) ctx.scale(-1, 1);
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+  if (k >= 0) ctx.ellipse(0, 0, Math.max(0.001, k * r), r, 0, Math.PI / 2, -Math.PI / 2, true);
+  else ctx.ellipse(0, 0, Math.max(0.001, -k * r), r, 0, Math.PI / 2, (3 * Math.PI) / 2, false);
+  ctx.closePath();
+  if (!waxing) ctx.scale(-1, 1);
+  ctx.translate(-x, -y);
+  ctx.clip();
+  surface(1);
+  ctx.restore();
+}
+
+function moonRealistic(ctx, rc, d, mw, phase) {
+  const { x, y, r } = mw, u = r / 3.2;
+  const metal = d.slots.find((s) => s && s.finish === 'applied')?.metal || 'steel';
+  const trace = (c) => { c.moveTo(x + r, y); c.arc(x, y, r, 0, TAU); };
+  ctx.save();
+  ctx.beginPath(); trace(ctx); ctx.clip();
+  const sky = ctx.createRadialGradient(x, y - r * 0.3, 0, x, y, r * 1.1);
+  sky.addColorStop(0, '#1c2233'); sky.addColorStop(1, '#07080d');
+  ctx.fillStyle = sky; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  const rand = rng(12);
+  ctx.fillStyle = '#ffffff';
+  for (let i = 0; i < 16; i++) { ctx.globalAlpha = 0.3 + rand() * 0.6; ctx.beginPath(); ctx.arc(x + (rand() * 2 - 1) * r, y + (rand() * 2 - 1) * r, 0.03 + rand() * 0.05, 0, TAU); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  realMoon(ctx, x, y, r * 0.72, phase);
+  ctx.restore();
+  innerShadow(ctx, rc, trace, { blur: 0.4, dx: 0.1, dy: 0.16, strength: 0.75 });
+  ctx.save();
+  dropShadow(ctx, rc, 0.15, 0.45);
+  ctx.lineWidth = 0.38 * u;
+  ctx.strokeStyle = polishedLinear(ctx, metal, x - r, y - r, x + r, y + r, 2);
+  ctx.beginPath(); ctx.arc(x, y, r + 0.12 * u, 0, TAU); ctx.stroke();
+  ctx.restore();
+}
+
+/** Moon age on a subdial: 0 to 29½ days, with a pointer tipped by a little moon. */
+function moonAge(ctx, rc, d, g, mw, phase) {
+  const s = { x: mw.x, y: mw.y, r: mw.r * 0.92, kind: 'moon-age' };
+  const col = subColour(d), u = g.u, ink = inkFor(col);
+  const trace = (c) => { c.moveTo(s.x + s.r, s.y); c.arc(s.x, s.y, s.r, 0, TAU); };
+  ctx.save();
+  ctx.beginPath(); trace(ctx); ctx.clip();
+  ctx.fillStyle = col; ctx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
+  drawCentredTex(ctx, rc, ringsTex(), s.r, 1.6, s.x, s.y);
+  ctx.restore();
+  innerShadow(ctx, rc, trace, { blur: 0.45, dx: 0.12, dy: 0.18, strength: 0.55 });
+  ctx.save();
+  ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineCap = 'butt';
+  const days = 29.5;
+  for (let k = 0; k < 30; k++) {
+    const a = (k / days) * 360, major = k % 5 === 0;
+    const [x0, y0] = polar(s.r - 0.15 * u, a), [x1, y1] = polar(s.r - 0.15 * u - (major ? 0.7 : 0.38) * u, a);
+    ctx.lineWidth = (major ? 0.12 : 0.06) * u;
+    ctx.beginPath(); ctx.moveTo(s.x + x0, s.y + y0); ctx.lineTo(s.x + x1, s.y + y1); ctx.stroke();
+  }
+  for (const n of [5, 10, 15, 20, 25]) {
+    const [x, y] = polar(s.r - 1.6 * u, (n / days) * 360);
+    inPixels(ctx, rc, s.x + x, s.y + y, 0, (px) => {
+      ctx.font = fontCss('Barlow Condensed', 0.85 * u * px, 600);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), 0, 0);
+    });
+  }
+  // the pointer: it moves once a day, so it lives on the dial layer
+  const a = phase * 360, L = s.r * 0.66;
+  const metal = d.hands.metal || 'steel';
+  ctx.save();
+  ctx.translate(s.x, s.y); ctx.rotate(a * DEG);
+  dropShadow(ctx, rc, 0.25, 0.5);
+  ctx.fillStyle = metalAt(metal, 0.6);
+  ctx.beginPath(); ctx.moveTo(-0.11 * u, 0.6 * u); ctx.lineTo(-0.06 * u, -L); ctx.lineTo(0.06 * u, -L); ctx.lineTo(0.11 * u, 0.6 * u); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  const [tx, ty] = polar(L, a);
+  realMoon(ctx, s.x + tx, s.y + ty, 0.55 * u, 0.5, 1);
+  ctx.fillStyle = metalAt(metal, 0.8);
+  ctx.beginPath(); ctx.arc(s.x, s.y, 0.3 * u, 0, TAU); ctx.fill();
   ctx.restore();
 }
 
@@ -479,7 +664,9 @@ export function drawDialSurface(ctx, rc, d, g, env) {
   }
   for (const s of subdials(d, g)) drawSubdial(ctx, rc, d, g, s);
   const mw = moonWindow(d, g);
-  if (mw) drawMoon(ctx, rc, d, mw, env.time.moon);
+  if (mw?.style === 'realistic') moonRealistic(ctx, rc, d, mw, env.time.moon);
+  else if (mw?.style === 'age') moonAge(ctx, rc, d, g, mw, env.time.moon);
+  else if (mw) drawMoon(ctx, rc, d, mw, env.time.moon);
   drawTrack(ctx, rc, d, g);
   ctx.restore();
   innerShadow(ctx, rc, (c) => dial.trace(c), { blur: 1.1, dx: 0.3, dy: 0.45, strength: 0.5 });

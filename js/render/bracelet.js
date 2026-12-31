@@ -2,7 +2,7 @@
 // darker the further they are from the case, as the bracelet curves away
 // round the wrist. That small cue does a lot for realism.
 
-import { clamp, lighten, darken, mix, rng, alpha, lum, facing } from '../util.js';
+import { clamp, lighten, darken, mix, rng, alpha, lum, facing, LIGHT } from '../util.js';
 import { metalAt, polishedLinear, brushTex, grainTex, texPattern, dropShadow } from '../materials.js';
 import { isStrap } from '../catalog.js';
 
@@ -10,27 +10,108 @@ const T_MAX = 80;
 /** Distance along the strap (t) → distance on screen: slowly compresses. */
 const fold = (t) => 52 * (1 - Math.exp(-t / 52));
 
-// column: share of the width, finish (B brushed / P polished), pitch in mm, options
-const col = (w, finish, pitch, o = {}) => ({ w, finish, pitch, phase: 0, len: 0.96, round: 0.25, raise: 0, ...o });
-const LINKS = {
-  oyster: { cols: [col(0.35, 'B', 7.2), col(0.3, 'B', 7.2, { raise: 1 }), col(0.35, 'B', 7.2)] },
-  'oyster-polished': { cols: [col(0.35, 'B', 7.2), col(0.3, 'P', 7.2, { raise: 1 }), col(0.35, 'B', 7.2)] },
-  'oyster-taper': { cols: [col(0.35, 'B', 7.2), col(0.3, 'B', 7.2, { raise: 1 }), col(0.35, 'B', 7.2)], taper: 0.26 },
-  'five-link': { cols: [col(0.24, 'B', 6), col(0.14, 'P', 6, { raise: 1 }), col(0.24, 'B', 6), col(0.14, 'P', 6, { raise: 1 }), col(0.24, 'B', 6)] },
-  jubilee: {
-    cols: [col(0.27, 'B', 5.6), col(0.15, 'P', 2.8, { phase: 0.5, len: 0.86, round: 0.7, raise: 1 }), col(0.16, 'P', 2.8, { len: 0.86, round: 0.7, raise: 1 }),
-      col(0.15, 'P', 2.8, { phase: 0.5, len: 0.86, round: 0.7, raise: 1 }), col(0.27, 'B', 5.6)],
-  },
-  president: { cols: [col(0.33, 'B', 4.4, { round: 1.2, dome: 1 }), col(0.34, 'P', 4.4, { round: 1.2, dome: 1 }), col(0.33, 'B', 4.4, { round: 1.2, dome: 1 })] },
-  'h-link': { cols: [col(0.34, 'B', 6.6), col(0.32, 'P', 6.6, { len: 0.42, phase: 0.29 }), col(0.34, 'B', 6.6)] },
-  beads: {
-    cols: [col(0.18, 'B', 4), col(0.21, 'P', 2.2, { len: 0.78, round: 1, phase: 0.5, dome: 1 }), col(0.22, 'P', 2.2, { len: 0.78, round: 1, dome: 1 }),
-      col(0.21, 'P', 2.2, { len: 0.78, round: 1, phase: 0.5, dome: 1 }), col(0.18, 'B', 4)],
-  },
-  'integrated-h': { cols: [col(0.34, 'B', 6.2), col(0.32, 'P', 3.1, { len: 0.86, raise: 1 }), col(0.34, 'B', 6.2)], taper: 0.36 },
-  'integrated-3': { cols: [col(0.37, 'B', 5.4), col(0.26, 'P', 5.4, { raise: 1 }), col(0.37, 'B', 5.4)], taper: 0.3 },
-  'integrated-flat': { cols: [col(0.07, 'P', 5.8), col(0.86, 'B', 5.8), col(0.07, 'P', 5.8)], taper: 0.3 },
+// A column of links: share of the width, finish (B brushed / P polished), pitch in mm.
+// Profiles say how each link curves, which is what makes metal read as metal:
+//   px (across the width): 'outer' falls away at the bracelet's edge, 'dome' is rounded, 'flat' is flat
+//   py (along the length): 'flat' has softly rounded ends, 'half' is a half-cylinder (President), 'dome' in between
+// round = corner radius in mm, raise = sits higher than its neighbours (casts a shadow on them).
+const col = (w, finish, pitch, o = {}) => ({ w, finish, pitch, phase: 0, len: 0.965, round: 0.3, raise: 0, px: 'flat', py: 'flat', amp: 0.6, ends: 0.13, ...o });
+const outer = (w, finish, pitch, o = {}) => col(w, finish, pitch, { px: 'outer', ...o });
+const OYSTER = (centre) => {
+  const o = { len: 0.982, round: 0.14, ends: 0.05 };
+  return [outer(0.345, 'B', 7.6, o), col(0.31, centre, 7.6, { ...o, raise: 1, px: 'dome', amp: centre === 'P' ? 0.6 : 0.6 }), outer(0.345, 'B', 7.6, o)];
 };
+const LINKS = {
+  // Oyster-style: broad brushed outer links, a slightly domed centre link standing proud
+  // links butt together with hairline joins, so the rows read as long brushed strips
+  oyster: { cols: OYSTER('B'), gap: 0.2 },
+  'oyster-polished': { cols: OYSTER('P'), gap: 0.2 },
+  'oyster-taper': { cols: OYSTER('B'), gap: 0.2, taper: 0.26 },
+  'five-link': { cols: [outer(0.25, 'B', 6), col(0.13, 'P', 6, { raise: 1, px: 'dome', amp: 0.8 }), col(0.24, 'B', 6, { px: 'dome', amp: 0.25 }), col(0.13, 'P', 6, { raise: 1, px: 'dome', amp: 0.8 }), outer(0.25, 'B', 6)] },
+  jubilee: {
+    cols: [outer(0.27, 'B', 5.6), col(0.15, 'P', 2.8, { phase: 0.5, len: 0.88, round: 0.55, raise: 1, px: 'dome', py: 'dome', amp: 0.85 }),
+      col(0.16, 'P', 2.8, { len: 0.88, round: 0.55, raise: 1, px: 'dome', py: 'dome', amp: 0.85 }),
+      col(0.15, 'P', 2.8, { phase: 0.5, len: 0.88, round: 0.55, raise: 1, px: 'dome', py: 'dome', amp: 0.85 }), outer(0.27, 'B', 5.6)],
+  },
+  // President-style: short three-piece links with a half-round profile, polished centre
+  president: {
+    cols: [outer(0.35, 'B', 4.8, { py: 'half', round: 0.7, len: 0.93 }), col(0.3, 'P', 4.8, { py: 'half', px: 'dome', amp: 0.5, round: 0.7, len: 0.93 }),
+      outer(0.35, 'B', 4.8, { py: 'half', round: 0.7, len: 0.93 })],
+    gap: 0.16,
+  },
+  'h-link': { cols: [outer(0.34, 'B', 6.6), col(0.32, 'P', 6.6, { len: 0.42, phase: 0.29, px: 'dome', py: 'dome', round: 0.4 }), outer(0.34, 'B', 6.6)] },
+  beads: {
+    cols: [outer(0.18, 'B', 4), col(0.21, 'P', 2.2, { len: 0.8, round: 1, phase: 0.5, px: 'dome', py: 'dome', amp: 0.9 }), col(0.22, 'P', 2.2, { len: 0.8, round: 1, px: 'dome', py: 'dome', amp: 0.9 }),
+      col(0.21, 'P', 2.2, { len: 0.8, round: 1, phase: 0.5, px: 'dome', py: 'dome', amp: 0.9 }), outer(0.18, 'B', 4)],
+  },
+  'integrated-h': { cols: [outer(0.34, 'B', 6.2), col(0.32, 'P', 3.1, { len: 0.86, raise: 1, px: 'dome', amp: 0.5 }), outer(0.34, 'B', 6.2)], taper: 0.36 },
+  'integrated-3': { cols: [outer(0.37, 'B', 5.4), col(0.26, 'P', 5.4, { raise: 1, px: 'dome', amp: 0.5 }), outer(0.37, 'B', 5.4)], taper: 0.3 },
+  'integrated-flat': { cols: [col(0.07, 'P', 5.8, { px: 'dome', amp: 0.9 }), col(0.86, 'B', 5.8, { amp: 0.3 }), col(0.07, 'P', 5.8, { px: 'dome', amp: 0.9 })], taper: 0.3 },
+};
+
+// ---------- link shading ----------
+/** Sideways tilt of a link's surface at u (0 = left edge, 1 = right edge). */
+function slopeX(c, u, side) {
+  if (c.px === 'outer') {
+    const s = side > 0 ? u : 1 - u; // 1 at the bracelet's outer edge
+    const fall = s > 0.55 ? Math.pow((s - 0.55) / 0.45, 1.35) * 1.05 : 0; // rolls off towards the edge
+    const lip = s < 0.07 ? ((0.07 - s) / 0.07) * 0.45 : 0; // small round-over at the inner edge
+    return side * (fall - lip);
+  }
+  if (c.px === 'dome') return Math.sin((u - 0.5) * Math.PI) * c.amp;
+  return u < 0.07 ? -((0.07 - u) / 0.07) * 0.5 : u > 0.93 ? ((u - 0.93) / 0.07) * 0.5 : 0;
+}
+/** Tilt along the link's length at v (0 = upper end, 1 = lower end). */
+function slopeY(c, v) {
+  if (c.py === 'half') return (2 * v - 1) * 0.95;
+  if (c.py === 'dome') return (2 * v - 1) * 0.6;
+  const e = c.ends;
+  return v < e ? -((e - v) / e) * 0.7 : v > 1 - e ? ((v - (1 - e)) / e) * 0.7 : 0;
+}
+// Brushed steel scatters the light softly; polished steel mirrors the studio:
+// a bright softbox up and to the left, a dimmer one opposite, dark in between.
+const brushedTone = (n) => clamp(0.5 + n * 0.62, 0.04, 0.97);
+const polishedTone = (n) => clamp(0.16 + 0.82 * Math.exp(-(((n - 0.28) / 0.17) ** 2)) + 0.3 * Math.exp(-(((n + 0.45) / 0.22) ** 2)), 0, 1);
+const towardLight = (nx, ny) => nx * LIGHT[0] + ny * LIGHT[1];
+
+const U_STEPS = [0, 0.03, 0.08, 0.16, 0.26, 0.38, 0.5, 0.62, 0.74, 0.84, 0.92, 0.97, 1];
+
+function shadeLink(ctx, rc, c, metal, x0, y0, x1, y1, r, tilt, outerSide) {
+  const path = () => { ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r); };
+  // across the width: the main colour of the metal
+  const gx = ctx.createLinearGradient(x0, 0, x1, 0);
+  for (const u of U_STEPS) {
+    const n = towardLight(slopeX(c, u, outerSide), 0);
+    const t = c.finish === 'P' ? polishedTone(n) : brushedTone(n);
+    gx.addColorStop(u, metalAt(metal, t - tilt * 0.22));
+  }
+  ctx.fillStyle = gx; path(); ctx.fill();
+  ctx.save();
+  path(); ctx.clip();
+  if (c.finish === 'B') {
+    ctx.globalAlpha = 0.32;
+    ctx.fillStyle = texPattern(ctx, rc, brushTex(), 90); ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.globalAlpha = 1;
+  }
+  // along the length: ends that turn towards the light brighten, the others fall into shadow
+  const gy = ctx.createLinearGradient(0, y0, 0, y1);
+  const e = c.ends;
+  const steps = c.py === 'flat' ? [0, e * 0.3, e * 0.7, e, 1 - e, 1 - e * 0.7, 1 - e * 0.3, 1] : [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1];
+  for (const v of steps) {
+    const n = towardLight(0, slopeY(c, v));
+    const k = c.finish === 'P' ? 1.1 : 0.8;
+    gy.addColorStop(v, n >= 0 ? `rgba(255,255,255,${(n * 0.55 * k).toFixed(3)})` : `rgba(0,0,0,${(-n * 0.75 * k).toFixed(3)})`);
+  }
+  ctx.fillStyle = gy; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  // a polished half-round link shows a crisp reflection band near its upper edge
+  if (c.finish === 'P' && c.py !== 'flat') {
+    const h = y1 - y0, band = ctx.createLinearGradient(0, y0 + h * 0.12, 0, y0 + h * 0.42);
+    band.addColorStop(0, 'rgba(255,255,255,0)'); band.addColorStop(0.45, 'rgba(255,255,255,0.55)'); band.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = band; ctx.fillRect(x0, y0 + h * 0.12, x1 - x0, h * 0.3);
+  }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 0.05; path(); ctx.stroke();
+}
 
 let meshTex = null, weaveTex = null;
 function mesh() {
@@ -83,15 +164,17 @@ function drawLinks(ctx, rc, d, g, side, spec, metal, w0) {
   const outline = strapOutline(g, w0, taper, side);
   ctx.save();
   fillPts(ctx, outline); ctx.clip();
-  ctx.fillStyle = metalAt(metal, 0.04);
+  // what shows through the gaps: the dark insides of the bracelet
+  ctx.fillStyle = metalAt(metal, 0.02);
   fillPts(ctx, outline); ctx.fill();
 
-  const gap = 0.22;
+  const gap = spec.gap ?? 0.2;
   let fx = 0;
   const cols = spec.cols.map((c) => { const o = { ...c, f0: fx, f1: fx + c.w }; fx += c.w; return o; });
   // draw raised columns last so their shadow falls on the others
   const order = [...cols].sort((a, b) => a.raise - b.raise);
   for (const c of order) {
+    const outerSide = c.f0 === 0 ? -1 : 1;
     for (let k = -1; ; k++) {
       const t0 = (k + c.phase) * c.pitch, t1 = t0 + c.len * c.pitch;
       if (t0 > T_MAX) break;
@@ -100,56 +183,16 @@ function drawLinks(ctx, rc, d, g, side, spec, metal, w0) {
       const x0 = -w / 2 + c.f0 * w + gap / 2, x1 = -w / 2 + c.f1 * w - gap / 2;
       const ya = side * (g.attachY + fold(Math.max(-4, t0))), yb = side * (g.attachY + fold(Math.max(-4, t1)));
       const y0 = Math.min(ya, yb), y1 = Math.max(ya, yb);
-      const r = Math.min(c.round * (x1 - x0) * 0.5, (y1 - y0) * 0.5);
-      ctx.save();
-      if (c.raise) dropShadow(ctx, rc, 0.25, 0.55);
-      ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, Math.max(0.15, r));
-      // Each link is gently domed along its length: the half facing the light is
-      // brighter. Links further from the case are tilted away, so start darker.
+      const r = Math.max(0.08, Math.min(c.round, (x1 - x0) / 2, (y1 - y0) / 2));
       const tilt = clamp(Math.abs(tm) / T_MAX, 0, 1);
-      const centre = (c.f0 + c.f1) / 2 - 0.5;
-      const lit = facing(centre * 1.2 - 0.25, -0.6) - tilt * 0.25;
-      const up = side < 0 ? 1 : 0; // on the top half the link's upper end faces the light more
-      if (c.finish === 'P') {
-        const gr = ctx.createLinearGradient(x0, y0, x0 + (x1 - x0) * 0.35, y1);
-        [[0, 0.95], [0.22, 0.55], [0.4, 0.18], [0.55, 0.42], [0.72, 0.85], [0.86, 0.5], [1, 0.2]]
-          .forEach(([o, t]) => gr.addColorStop(o, metalAt(metal, t - tilt * 0.2)));
-        ctx.fillStyle = gr;
-      } else {
-        const gr = ctx.createLinearGradient(0, y0, 0, y1);
-        gr.addColorStop(0, metalAt(metal, 0.5 + lit * 0.35 + up * 0.05));
-        gr.addColorStop(0.45, metalAt(metal, 0.42 + lit * 0.3));
-        gr.addColorStop(1, metalAt(metal, 0.26 + lit * 0.22 - (1 - up) * 0.04));
-        ctx.fillStyle = gr;
+      if (c.raise) {
+        ctx.save();
+        dropShadow(ctx, rc, 0.22, 0.6);
+        ctx.fillStyle = metalAt(metal, 0.3);
+        ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, r); ctx.fill();
+        ctx.restore();
       }
-      ctx.fill();
-      ctx.restore();
-      ctx.save();
-      ctx.beginPath(); ctx.roundRect(x0, y0, x1 - x0, y1 - y0, Math.max(0.15, r)); ctx.clip();
-      if (c.finish === 'B') {
-        ctx.globalAlpha = 0.55;
-        ctx.fillStyle = texPattern(ctx, rc, brushTex(), 90); ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-        ctx.globalAlpha = 1;
-      }
-      // polished chamfer along the outside edge of the outer links
-      if (c.f0 === 0 || c.f1 > 0.999) {
-        const ex = c.f0 === 0 ? x0 : x1, dir = c.f0 === 0 ? 1 : -1, bw = Math.min(0.55, (x1 - x0) * 0.18);
-        const eg = ctx.createLinearGradient(ex, 0, ex + dir * bw, 0);
-        const el = c.f0 === 0 ? 0.95 : 0.35;
-        eg.addColorStop(0, metalAt(metal, el * 0.6)); eg.addColorStop(0.5, metalAt(metal, el)); eg.addColorStop(1, metalAt(metal, el * 0.7));
-        ctx.fillStyle = eg; ctx.fillRect(Math.min(ex, ex + dir * bw), y0, bw, y1 - y0);
-      }
-      // rounded top edge catches light, bottom edge falls into shadow
-      const sh = ctx.createLinearGradient(0, y0, 0, y1);
-      if (c.dome) {
-        sh.addColorStop(0, 'rgba(255,255,255,0.0)'); sh.addColorStop(0.3, 'rgba(255,255,255,0.35)');
-        sh.addColorStop(0.55, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.5)');
-      } else {
-        sh.addColorStop(0, 'rgba(255,255,255,0.28)'); sh.addColorStop(0.08, 'rgba(255,255,255,0)');
-        sh.addColorStop(0.88, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.45)');
-      }
-      ctx.fillStyle = sh; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-      ctx.restore();
+      shadeLink(ctx, rc, c, metal, x0, y0, x1, y1, r, tilt, outerSide);
     }
   }
   curveAway(ctx, g, side, 0.62);

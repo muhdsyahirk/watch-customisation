@@ -25,7 +25,12 @@ const normalise = (design, fresh = false) => cleanDesign(design, { fresh });
 const store = createStore(normalise(C.DEFAULT_DESIGN, true));
 const app = {
   store,
-  ui: { tab: 'presets', selection: null, lume: false, pose: false, sound: true, chrono: createChrono(), pressed: null },
+  ui: {
+    tab: 'presets', selection: null, lume: false, pose: false, sound: true, chrono: createChrono(), pressed: null,
+    side: 'front', slow: false,
+    // the movement's own state: its clock, the rotor (angle, spin) and how wound the mainspring is
+    mv: { t: 0, phi: 180, omega: 0, held: false, ratchet: 0, wind: 0.72, frame: 0 },
+  },
   fontsVersion: 0,
 };
 
@@ -122,6 +127,18 @@ app.loadDesign = (design, { fresh = false } = {}) => {
   loadAssetsFor(d).then((missing) => { if (missing.length) app.toast('Some pictures in this design aren\'t in this browser, so they\'re left out.'); });
 };
 
+// ---------- turning the watch over ----------
+app.turnTo = (side) => {
+  if (side === 'back') app.select(null);
+  stage.turnTo(side);
+};
+app.onSide = (side) => {
+  for (const b of document.querySelectorAll('#side-seg [data-side]')) b.classList.toggle('on', b.dataset.side === side);
+  document.querySelector('.stage').classList.toggle('back', side === 'back');
+  tray?.controls.sync();
+};
+for (const b of document.querySelectorAll('#side-seg [data-side]')) b.onclick = () => app.turnTo(b.dataset.side);
+
 // ---------- random ----------
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 app.randomise = () => {
@@ -150,6 +167,12 @@ app.randomise = () => {
   base.comp.secondsStyle = pick(C.SECONDS_STYLES)[0];
   base.comp.moonStyle = pick(C.MOON_STYLES)[0];
   base.comp.powerStyle = pick(C.POWER_STYLES)[0];
+  const r = Math.random();
+  base.movement.open = r < 0.1 ? 'skeleton' : r < 0.28 ? 'heart' : 'none';
+  base.movement.balanceAt = pick(C.BALANCE_POS)[0];
+  base.movement.plates = pick(C.PLATES)[0];
+  base.movement.deco = pick(C.DECORATIONS)[0];
+  base.movement.rotor = pick(C.ROTORS)[0];
   // let the warning fixes tidy up any clashes (a marker under the date, etc.)
   for (let pass = 0; pass < 4; pass++) {
     const fixes = checkDesign(base, buildGeometry(base), scratch).filter((w) => w.fix);
@@ -246,13 +269,15 @@ function modal(title, ...body) {
   return close;
 }
 
-function snapshot(d, size = 360, { span = 56, background = true, lume = false, live = false } = {}) {
+function snapshot(d, size = 360, { span = 56, background = true, lume = false, live = false, side = 'front' } = {}) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
   const s = size / span;
   const time = watchTime({ pose: !live, chrono: app.ui.chrono, gmtOffset: d.comp.gmtOffset });
-  renderWatch(ctx, d, { s, cx: size / 2, cy: size / 2, w: size, h: size, env: { time, assets, design: d }, background, lume });
+  const mv = { t: app.ui.mv.t, phi: app.ui.mv.phi, ratchet: app.ui.mv.ratchet, blur: 0 };
+  time.power = app.ui.mv.wind;
+  renderWatch(ctx, d, { s, cx: size / 2, cy: size / 2, w: size, h: size, env: { time, assets, design: d, mv }, background, lume: lume && side === 'front', side });
   return c;
 }
 
@@ -312,13 +337,16 @@ function openExport() {
   const framing = h('select', { class: 'select' }, h('option', { value: '58' }, 'Watch head'), h('option', { value: '78' }, 'With more bracelet'), h('option', { value: '40' }, 'Close-up of the dial'));
   const bg = h('select', { class: 'select' }, h('option', { value: 'light' }, 'Light studio'), h('option', { value: 'dark' }, 'Dark studio'), h('option', { value: 'none' }, 'Transparent'));
   const mode = h('select', { class: 'select' }, h('option', { value: 'pose' }, 'Hands at 10:10'), h('option', { value: 'live' }, 'Current time'), h('option', { value: 'lume' }, 'Lights off (lume)'));
+  const side = h('select', { class: 'select' }, h('option', { value: 'front' }, 'Dial'), h('option', { value: 'back' }, 'Caseback'));
+  side.value = app.ui.side;
   const close = modal('Export a picture',
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Size'), size),
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Framing'), framing),
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Background'), bg),
+    h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Side'), side),
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Hands'), mode),
     h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => {
-      const c = snapshot(store.design, +size.value, { span: +framing.value, background: bg.value === 'none' ? false : bg.value, lume: mode.value === 'lume', live: mode.value === 'live' });
+      const c = snapshot(store.design, +size.value, { span: +framing.value, background: bg.value === 'none' ? false : bg.value, lume: mode.value === 'lume', live: mode.value === 'live', side: side.value });
       c.toBlob((blob) => { download(blob, `${fileName()}.png`); app.toast('Picture saved.'); close(); }, 'image/png');
     } }, 'Download PNG')));
 }
@@ -355,6 +383,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { app.select(null); return; }
   if (e.key === 'l' || e.key === 'L') { setLume(!app.ui.lume); return; }
   if (e.key === 'p' || e.key === 'P') { setPose(!app.ui.pose); return; }
+  if (e.key === 'f' || e.key === 'F') { app.turnTo(app.ui.side === 'front' ? 'back' : 'front'); return; }
   const sel = app.ui.selection;
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   if (sel?.type === 'item' && arrows[e.key]) {

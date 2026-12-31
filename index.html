@@ -53,6 +53,10 @@
       <canvas id="stage-canvas" aria-label="Your watch"></canvas>
       <div class="stage-hint" id="stage-hint"></div>
       <div class="scale" id="scale" aria-hidden="true"><i></i><span></span></div>
+      <div class="side-seg" id="side-seg" role="radiogroup" aria-label="Side">
+        <button class="zoom-btn on" data-side="front" title="Show the dial (F)">Dial</button>
+        <button class="zoom-btn" data-side="back" title="Turn the watch over (F)">Caseback</button>
+      </div>
       <div class="zoom">
         <button class="zoom-btn" id="zoom-out" title="Zoom out" aria-label="Zoom out">&minus;</button>
         <button class="zoom-btn fit" id="zoom-fit" title="Fit (double-click background)">Fit</button>

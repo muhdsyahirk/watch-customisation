@@ -12,6 +12,13 @@ export const METALS = {
   bronze:       { name: 'Bronze',      dark: '#432d18', mid: '#93683e', light: '#e4c08e' },
   'black-pvd':  { name: 'Black PVD',   dark: '#0a0a0c', mid: '#2a2b2f', light: '#8d9096' },
   blued:        { name: 'Blued steel', dark: '#061038', mid: '#1d3c96', light: '#86a8ff' },
+  // movement finishes
+  rhodium:      { name: 'Rhodium',     dark: '#565c63', mid: '#b3b9bf', light: '#f3f6f8' },
+  gilt:         { name: 'Gilt',        dark: '#6a4e20', mid: '#c4a062', light: '#f7e4b0' },
+  ruthenium:    { name: 'Ruthenium',   dark: '#121316', mid: '#43474d', light: '#a4a9b0' },
+  'german-silver': { name: 'German silver', dark: '#625c4c', mid: '#bfb69e', light: '#f4efe1' },
+  brass:        { name: 'Gilded brass', dark: '#6b4a1a', mid: '#c99b4c', light: '#fbe5ae' },
+  glucydur:     { name: 'Glucydur',    dark: '#5b3a17', mid: '#b98649', light: '#f5d8a2' },
 };
 
 export const LUME = {

@@ -4,6 +4,7 @@
 import { subdials, dateWindow, dayWindow, moonWindow } from './geometry.js';
 import { slotLayout } from './render/markers.js';
 import { isStrap, isIntegratedBracelet } from './catalog.js';
+import { heartAperture } from './render/movement.js';
 
 const HOUR = (i) => (i === 0 ? 12 : i);
 const rc = { s: 10, lumePass: false };
@@ -62,6 +63,31 @@ export function checkDesign(d, g, ctx) {
         ? { label: 'Move date to 4:30', apply: (x) => { x.comp.datePos = '4.5'; } }
         : { label: 'Put the day beside the date', apply: (x) => { x.comp.dayPos = 'beside'; } });
     }
+  }
+
+  // the open heart is a hole in the dial: nothing can sit over it
+  const heart = heartAperture(d, g);
+  if (heart) {
+    const wins = [dateWindow(d, g), dayWindow(d, g)].filter(Boolean);
+    const blocked = (hh) => discs.some((c) => Math.hypot(hh.x - c.x, hh.y - c.y) < hh.r + c.r)
+      || wins.some((w) => rectCircle({ ...w, w: w.w + 0.8, h: w.h + 0.8 }, hh));
+    const cuts = (hh) => slots.filter((s) => Math.hypot(s.x - hh.x, s.y - hh.y) < hh.r + s.r * 0.6);
+    if (blocked(heart)) {
+      // prefer a spot that is clear of markers too
+      const spots = ['6', '9', '3', '12'].map((p) => [p, heartAperture({ ...d, movement: { ...d.movement, balanceAt: p } }, g)]).filter(([, hh]) => !blocked(hh));
+      const free = (spots.find(([, hh]) => !cuts(hh).length) || spots[0])?.[0];
+      add('heart-overlap', 'The open heart runs into a subdial or window.', free
+        ? { label: `Move the balance to ${free}`, apply: (x) => { x.movement.balanceAt = free; } }
+        : { label: 'Close the dial', apply: (x) => { x.movement.open = 'none'; } });
+    }
+    const cut = cuts(heart);
+    if (cut.length) {
+      add('heart-slots', `The open heart cuts through the marker${cut.length > 1 ? 's' : ''} at ${cut.map((s) => HOUR(s.i)).join(', ')}.`,
+        { label: cut.length > 1 ? 'Remove them' : 'Remove that marker', apply: (x) => { for (const s of cut) x.slots[s.i].type = 'none'; } });
+    }
+  }
+  if (d.movement.open === 'skeleton' && d.comp.date !== 'none') {
+    add('skeleton-date', 'Skeleton watches rarely show a date: its disc would hide much of the movement.', { label: 'Remove the date', apply: (x) => { x.comp.date = 'none'; x.crystal.cyclops = false; } });
   }
 
   const dw = dateWindow(d, g), yw = dayWindow(d, g);

@@ -102,6 +102,18 @@ export const MOON_STYLES = [['classic', 'Classic window'], ['realistic', 'Realis
 export const POWERS = [['none', 'None'], ['12', 'At 12'], ['9', 'At 9'], ['3', 'At 3'], ['6', 'At 6']];
 export const POWER_STYLES = [['subdial', 'Subdial'], ['fan', 'Printed fan'], ['linear', 'Linear gauge']];
 
+// ---------- movement ----------
+export const OPENINGS = [['none', 'Closed dial'], ['heart', 'Open heart'], ['skeleton', 'Skeleton']];
+export const BALANCE_POS = [['12', '12'], ['3', '3'], ['6', '6'], ['9', '9']];
+export const WINDINGS = [['auto', 'Automatic'], ['manual', 'Hand-wound']];
+// beats an hour; the seconds hand ticks bph / 3600 times a second
+export const BEAT_RATES = [[18000, '18,000'], [21600, '21,600'], [28800, '28,800'], [36000, '36,000']];
+export const PLATES = [['rhodium', 'Rhodium'], ['gilt', 'Gilt'], ['german-silver', 'German silver'], ['ruthenium', 'Ruthenium']];
+export const DECORATIONS = [['geneva', 'Geneva stripes'], ['perlage', 'Perlage'], ['frosted', 'Frosted']];
+export const SCREW_FINISHES = [['blued', 'Blued'], ['polished', 'Polished'], ['gold', 'Gold']];
+export const ROTORS = [['geneva', 'Striped'], ['openwork', 'Openwork'], ['gold', 'Solid gold']];
+export const CASEBACKS = [['sapphire', 'Sapphire'], ['solid', 'Solid, engraved']];
+
 export const FONTS = [
   ['Cinzel', 'serif'], ['Playfair Display', 'serif'], ['Cormorant Garamond', 'serif'], ['Bodoni Moda', 'serif'],
   ['DM Serif Display', 'serif'], ['Libre Baskerville', 'serif'], ['Old Standard TT', 'serif'],
@@ -171,6 +183,10 @@ export const DEFAULT_DESIGN = {
     moon: 'none', moonStyle: 'classic', power: 'none', powerStyle: 'subdial', gmt: false, gmtOffset: 0,
   },
   crystal: { type: 'flat', ar: 'blue', cyclops: true },
+  movement: {
+    winding: 'auto', open: 'none', balanceAt: '6', bph: 28800,
+    plates: 'rhodium', deco: 'geneva', screws: 'blued', rotor: 'geneva', caseback: 'sapphire',
+  },
   bracelet: { type: 'oyster', material: null, color: '#161618', color2: '#c9b593', color3: '#1c2740', stitch: '#e8e2d4', texture: 'smooth', stripes: 'solid', taper: 0.15 },
 };
 
@@ -307,12 +323,44 @@ export const PRESETS = {
     hands: { style: 'sword', lume: true, seconds: 'lollipop', secondsColor: '#c8382f' },
     comp: { date: 'day-date', datePos: '3', dateFrame: true },
     crystal: { cyclops: false, ar: 'none' },
+    movement: { caseback: 'solid', bph: 21600 },
     bracelet: { type: 'jubilee' },
     items: [
       textItem('CLAUDELIER', { font: 'Saira Condensed', weight: 600, size: 1.18, spacing: 0.08, y: -4.6, finish: 'applied' }),
       textItem('AUTOMATIC', { size: 0.85, y: 4.3, spacing: 0.2 }),
       textItem("DIVER'S 200m", { font: 'Saira Condensed', size: 1.05, y: 6.2, spacing: 0.06 }),
     ],
+  }),
+
+  heart: P('Open heart', {
+    case: { size: 40, finish: 'polished', crown: 'onion', crownGuards: false, lugWidth: 20 },
+    bezel: { type: 'none' },
+    dial: { color: '#1e4a8c', texture: 'sunburst' },
+    track: { style: 'railroad', color: '#e8eaee' },
+    slots: slots({ rest: 'baton', 6: 'none' }, { lume: false, size: 1.0 }),
+    hands: { style: 'dauphine', lume: false, seconds: 'stick', secondsColor: '#e8eaee' },
+    comp: NO_DATE,
+    crystal: { type: 'domed', cyclops: false },
+    movement: { open: 'heart', balanceAt: '6', rotor: 'gold', deco: 'geneva', plates: 'rhodium', bph: 28800 },
+    bracelet: { type: 'leather', color: '#1c2740', texture: 'croc', stitch: '#1c2740', taper: 0.2 },
+    items: [
+      textItem('CLAUDELIER', { font: 'Cormorant Garamond', weight: 600, size: 1.25, spacing: 0.12, y: -6.3, finish: 'applied' }),
+      textItem('AUTOMATIC', { size: 0.8, y: -4.6, spacing: 0.3 }),
+    ],
+  }),
+
+  skeleton: P('Skeleton', {
+    case: { size: 41, finish: 'polished', crown: 'onion', crownGuards: false, lugWidth: 21 },
+    bezel: { type: 'none' },
+    dial: { color: '#e9e6df', texture: 'matte' },
+    track: { style: 'railroad', color: '#1b1b1d' },
+    slots: slots({ rest: 'roman' }, { finish: 'printed', color: '#1b1b1d', orient: 'radial', size: 0.92, font: 'Cinzel', lume: false }),
+    hands: { style: 'breguet', metal: 'blued', lume: false, seconds: 'stick', secondsColor: '#1d3c96' },
+    comp: NO_DATE,
+    crystal: { type: 'domed', cyclops: false },
+    movement: { open: 'skeleton', winding: 'manual', balanceAt: '6', bph: 21600, plates: 'rhodium', deco: 'perlage', screws: 'blued' },
+    bracelet: { type: 'leather', color: '#161618', texture: 'croc', stitch: '#161618', taper: 0.2 },
+    items: [],
   }),
 };
 export const PRESET_LIST = Object.entries(PRESETS).map(([id, d]) => [id, d.name]);

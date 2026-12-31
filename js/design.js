@@ -17,6 +17,7 @@ const RANGES = {
   'bezel.screws': [0, 8], 'bezel.clicks': [60, 120],
   'dial.imageScale': [0.3, 4], 'dial.imageX': [-20, 20], 'dial.imageY': [-20, 20], 'dial.imageOpacity': [0.05, 1],
   'bracelet.taper': [0, 0.4], 'comp.gmtOffset': [-12, 12],
+  'movement.bph': [18000, 36000],
   'comp.dateX': [-20, 20], 'comp.dateY': [-20, 20], 'comp.dayX': [-20, 20], 'comp.dayY': [-20, 20],
 };
 const ITEM_RANGES = {
@@ -63,6 +64,8 @@ export function cleanDesign(raw, { fresh = false } = {}) {
   d.bezel.clicks = d.bezel.clicks < 90 ? 60 : 120;
   d.bezel.rotation = ((d.bezel.rotation % 360) + 360) % 360;
   d.case.crownAt = d.case.crownAt === 4 ? 4 : 3;
+  // beat rates come in a few fixed steps; snap anything else to the nearest
+  d.movement.bph = C.BEAT_RATES.map(([v]) => v).reduce((a, b) => (Math.abs(b - d.movement.bph) < Math.abs(a - d.movement.bph) ? b : a));
   fitBezel(d);
   const slots = Array.isArray(src.slots) ? src.slots : [];
   d.slots = Array.from({ length: 12 }, (_, i) => cleanSlot(slots[i]));

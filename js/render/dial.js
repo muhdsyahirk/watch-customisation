@@ -9,6 +9,8 @@ import {
 } from '../materials.js';
 import { subdials, dateWindow, dayWindow, moonWindow } from '../geometry.js';
 import { fontCss, inPixels } from './textutil.js';
+import { slotLayout } from './markers.js';
+import { heartAperture } from './movement.js';
 
 // ---------- textures ----------
 /** Brushed lines radiating from the centre catch the light in two opposite wedges. */
@@ -643,6 +645,21 @@ function drawMoon(ctx, rc, d, mw, phase) {
   ctx.beginPath(); aperture(ctx); ctx.stroke();
 }
 
+/**
+ * A skeleton dial keeps only a chapter ring: how far in from the edge it has to
+ * reach to carry every hour marker.
+ */
+export function chapterInset(ctx, rc, d, g) {
+  let inset = g.trackW + 2.2 * g.u;
+  for (const s of slotLayout(ctx, rc, d, g)) {
+    if (!s.spec || s.spec.type === 'none') continue;
+    const edge = g.dial.dist(s.a), outer = edge - g.trackW - 0.35 * g.u;
+    const inner = 2 * Math.hypot(s.x, s.y) - outer;
+    inset = Math.max(inset, edge - inner + 0.5 * g.u);
+  }
+  return Math.min(inset, g.dialR * 0.5);
+}
+
 /** The full dial surface layer. */
 export function drawDialSurface(ctx, rc, d, g, env) {
   const D = d.dial, dial = g.dial, R = dial.max;
@@ -662,14 +679,52 @@ export function drawDialSurface(ctx, rc, d, g, env) {
     ctx.restore();
     if (D.imageLit) softLight(ctx, R, 0.9);
   }
+  // skeleton: cut everything inside the chapter ring away (subdials and windows still float on top)
+  const hole = d.movement?.open === 'skeleton' ? dial.inset(chapterInset(ctx, rc, d, g)) : null;
+  if (hole) {
+    ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000';
+    ctx.beginPath(); hole.trace(ctx); ctx.fill();
+    ctx.restore();
+  }
   for (const s of subdials(d, g)) drawSubdial(ctx, rc, d, g, s);
   const mw = moonWindow(d, g);
   if (mw?.style === 'realistic') moonRealistic(ctx, rc, d, mw, env.time.moon);
   else if (mw?.style === 'age') moonAge(ctx, rc, d, g, mw, env.time.moon);
   else if (mw) drawMoon(ctx, rc, d, mw, env.time.moon);
   drawTrack(ctx, rc, d, g);
+  const ap = heartAperture(d, g);
+  if (ap) {
+    ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(ap.x, ap.y, ap.r, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
   ctx.restore();
   innerShadow(ctx, rc, (c) => dial.trace(c), { blur: 1.1, dx: 0.3, dy: 0.45, strength: 0.5 });
+  if (hole) {
+    // the chapter ring's cut edge, and the shadow it throws on the movement
+    innerShadow(ctx, rc, (c) => hole.trace(c), { blur: 0.9, dx: 0.35, dy: 0.5, strength: 0.7 });
+    ctx.save();
+    ctx.lineWidth = 0.09; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.beginPath(); hole.trace(ctx); ctx.stroke();
+    ctx.translate(-0.05, -0.06); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 0.06;
+    ctx.beginPath(); hole.trace(ctx); ctx.stroke();
+    ctx.restore();
+  }
+  if (ap) {
+    // a polished frame round the open heart
+    const metal = d.hands.metal && d.hands.metal !== 'blued' ? d.hands.metal : d.case.material;
+    const w = 0.42 * g.u;
+    innerShadow(ctx, rc, (c) => c.arc(ap.x, ap.y, ap.r, 0, TAU), { blur: 0.8, dx: 0.3, dy: 0.45, strength: 0.7 });
+    ctx.save();
+    dropShadow(ctx, rc, 0.25, 0.4);
+    const fg = conicFrom(ctx, LIGHT_DEG, ap.x, ap.y);
+    for (const [o, t] of [[0, 0.98], [0.12, 0.7], [0.3, 0.25], [0.5, 0.55], [0.62, 0.9], [0.8, 0.35], [1, 0.98]]) fg.addColorStop(o, metalAt(metal, t));
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(ap.x, ap.y, ap.r + w, 0, TAU); ctx.arc(ap.x, ap.y, ap.r, 0, TAU, true); ctx.fill('evenodd');
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.lineWidth = 0.05;
+    ctx.beginPath(); ctx.arc(ap.x, ap.y, ap.r, 0, TAU); ctx.stroke();
+  }
 
   const dw = dateWindow(d, g), dy = dayWindow(d, g);
   if (dw) { drawWindowContent(ctx, rc, d, dw, String(env.time.date)); windowFrame(ctx, rc, d, dw); }

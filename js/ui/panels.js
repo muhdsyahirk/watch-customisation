@@ -19,6 +19,7 @@ export const TABS = [
   ['hands', 'Hands'],
   ['text', 'Text & logo'],
   ['comp', 'Complications'],
+  ['movement', 'Movement'],
   ['crystal', 'Crystal'],
   ['bracelet', 'Bracelet'],
 ];
@@ -345,6 +346,40 @@ const BUILD = {
     ];
   },
 
+  movement(app, K) {
+    const open = tiles(app, C.OPENINGS, {
+      make: (d, [id]) => variant(d, (x) => { x.movement.open = id; }),
+      isOn: (d, [id]) => d.movement.open === id,
+      apply: ([id]) => app.store.change((d) => { d.movement.open = id; }),
+    });
+    const auto = (el) => { K.reg((d) => { el.hidden = d.movement.winding === 'manual'; }); return el; };
+    const turn = h('button', { class: 'btn wide', onclick: () => app.turnTo(app.ui.side === 'front' ? 'back' : 'front') });
+    const slowIn = h('input', { type: 'checkbox', onchange: () => { app.ui.slow = slowIn.checked; } });
+    const slow = h('label', { class: 'toggle' }, slowIn, h('span', { class: 'toggle-track' }), h('span', {}, 'Slow motion (one tenth speed)'));
+    K.reg(() => {
+      turn.textContent = app.ui.side === 'front' ? 'Turn the watch over (F)' : 'Back to the dial (F)';
+      slowIn.checked = app.ui.slow;
+    });
+    return [
+      section('Opening', open,
+        K.field('Balance at', K.segmented('movement.balanceAt', C.BALANCE_POS)),
+        note('An open heart cuts a window over the balance wheel. A skeleton cuts the dial away inside the hour ring, so subdials and windows float over the movement.')),
+      section('Calibre',
+        K.field('Winding', K.segmented('movement.winding', C.WINDINGS)),
+        K.field('Beat rate', K.segmented('movement.bph', C.BEAT_RATES), { hint: 'vph' }),
+        note('Faster movements tick more smoothly: 28,800 vph is 8 beats a second. The seconds hand follows it.')),
+      section('Finishing',
+        K.field('Plates', K.segmented('movement.plates', C.PLATES)),
+        K.field('Decoration', K.segmented('movement.deco', C.DECORATIONS)),
+        K.field('Screws', K.segmented('movement.screws', C.SCREW_FINISHES)),
+        auto(K.field('Rotor', K.segmented('movement.rotor', C.ROTORS)))),
+      section('Caseback',
+        K.segmented('movement.caseback', C.CASEBACKS),
+        turn, slow,
+        note('On the back, flick the rotor to wind the watch, or click the crown. The power reserve hand follows.')),
+    ];
+  },
+
   crystal(app, K) {
     const grid = tiles(app, C.CRYSTALS, {
       make: (d, [id]) => variant(d, (x) => { x.crystal.type = id; }),
@@ -511,6 +546,8 @@ export function buildInspector(app) {
     ['Hands', `${name(C.HANDS, d.hands.style)}${d.hands.lume ? ', lumed' : ''}`],
     ['Lume', LUME[d.lume.color]?.name],
     ['Functions', comps.join(', ') || 'Time only'],
+    ['Movement', `${name(C.WINDINGS, d.movement.winding)}, ${Number(d.movement.bph).toLocaleString('en')} vph${d.movement.open !== 'none' ? `, ${name(C.OPENINGS, d.movement.open).toLowerCase()}` : ''}`],
+    ['Caseback', name(C.CASEBACKS, d.movement.caseback)],
     ['Crystal', name(C.CRYSTALS, d.crystal.type) + (d.crystal.cyclops ? ' + cyclops' : '')],
     ['Bracelet', name(C.BRACELETS, d.bracelet.type)],
     ['Lug width', `${d.case.lugWidth} mm`],
@@ -522,6 +559,7 @@ export function buildInspector(app) {
       h('li', {}, 'Click a marker or text to edit it. Drag to move it.'),
       h('li', {}, 'Drag the bezel to turn it.'),
       h('li', {}, 'Click the chronograph pushers to start, stop and reset.'),
+      h('li', {}, 'Press F to turn the watch over. Flick the rotor or click the crown to wind it.'),
       h('li', {}, 'Scroll to zoom, drag the background to pan, double-click to fit.'),
       h('li', {}, 'Keys: Delete, arrows to nudge, Ctrl+Z / Ctrl+Y, Ctrl+D duplicate, L lume, P pose.'))));
   return root;

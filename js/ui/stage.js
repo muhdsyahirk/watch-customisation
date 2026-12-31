@@ -10,6 +10,7 @@ import { slotLayout, drawMarker } from '../render/markers.js';
 import { hitItem, itemBox } from '../render/items.js';
 import { pusherHitAreas } from '../render/case.js';
 import { bezelRotates } from '../render/bezel.js';
+import { movementShows, backWindow } from '../render/movement.js';
 import { watchTime, chronoStartStop, chronoReset } from '../clock.js';
 import { assets, assetsVersion } from '../storage.js';
 import { slot as makeSlot } from '../catalog.js';
@@ -26,6 +27,9 @@ export function createStage(app, canvas, hintEl) {
   let drag = null, hover = null, drop = null, guides = [];
   let cache = { key: '', g: null, slots: [] };
   const rc0 = { s: 10, lumePass: false };
+  // the movement keeps its own clock (so slow motion can slow it) and the rotor its own spin
+  const mv = app.ui.mv;
+  let lastNow = performance.now(), flip = null;
 
   // ---------- sizing & view ----------
   function resize() {
@@ -65,8 +69,11 @@ export function createStage(app, canvas, hintEl) {
   }
 
   function env(time) {
+    time.power = mv.wind;
     return {
       time, assets, design: app.store.design,
+      side: app.ui.side, squash: flip ? Math.abs(Math.cos(Math.PI * flip.p)) : 1,
+      mv: { t: mv.t, phi: mv.phi, ratchet: mv.ratchet, blur: mv.frame * (app.ui.slow ? 0.1 : 1) },
       fontsVersion: app.fontsVersion, assetsVersion: assetsVersion(),
       dayKey: `${time.date}|${time.day}|${time.moon.toFixed(2)}`,
       lume: app.ui.lume, pressed: app.ui.pressed,
@@ -77,15 +84,46 @@ export function createStage(app, canvas, hintEl) {
   // ---------- drawing ----------
   function frame() {
     requestAnimationFrame(frame);
+    const now = performance.now(), dt = Math.min(0.1, (now - lastNow) / 1000);
+    lastNow = now;
     if (!W || document.hidden) return;
     const d = app.store.design;
-    const time = watchTime({ pose: app.ui.pose, chrono: app.ui.chrono, gmtOffset: d.comp.gmtOffset });
-    if (!dirty && !pending && time.stepKey === lastStep) return;
+    const moving = stepMovement(d, dt);
+    const time = watchTime({ pose: app.ui.pose, chrono: app.ui.chrono, gmtOffset: d.comp.gmtOffset, beats: (d.movement?.bph || 28800) / 3600 });
+    if (!dirty && !pending && !moving && time.stepKey === lastStep) return;
     lastStep = time.stepKey; dirty = false;
     const res = scene.render(ctx, d, vp(), env(time));
     pending = res.pending;
-    drawOverlay(time);
+    if (!flip && app.ui.side === 'front') drawOverlay(time);
     updateScale();
+  }
+
+  /** Advance the movement, the rotor and any flip. True while something on screen is moving. */
+  function stepMovement(d, dt) {
+    mv.frame = dt;
+    mv.t += dt * (app.ui.slow ? 0.1 : 1);
+    if (flip) {
+      flip.p = Math.min(1, flip.p + dt / 0.44);
+      if (flip.p >= 0.5 && app.ui.side !== flip.to) { app.ui.side = flip.to; app.onSide?.(flip.to); }
+      if (flip.p >= 1) flip = null;
+      return true;
+    }
+    const back = app.ui.side === 'back';
+    if (back && !mv.held && Math.abs(mv.omega) > 0) {
+      // a rotor on a ball bearing coasts for a while; the watch is lying flat, so it stops anywhere
+      const before = mv.phi;
+      mv.phi += mv.omega * dt;
+      mv.omega *= Math.exp(-0.8 * dt);
+      if (Math.abs(mv.omega) < 4) mv.omega = 0;
+      wind(Math.abs(mv.phi - before));
+    }
+    mv.wind = Math.max(0, mv.wind - dt / (42 * 3600)); // a 42-hour reserve runs down (very slowly)
+    return movementShows(d, app.ui.side) || (back && mv.omega !== 0);
+  }
+  /** Turning the rotor (either way) or the crown winds the mainspring and turns the ratchet wheel. */
+  function wind(deg) {
+    mv.wind = Math.min(1, mv.wind + deg * 0.00012);
+    mv.ratchet += deg * 0.09;
   }
 
   // A real-size scale bar, so you can tell how big the watch is at any zoom.
@@ -184,7 +222,16 @@ export function createStage(app, canvas, hintEl) {
   }
 
   // ---------- hit testing ----------
+  function hitBack(x, y) {
+    const d = app.store.design, g = geo().g, ca = 360 - g.crownAngle;
+    const [cx, cy] = polar(g.caseShape.dist(ca) + 1.6 * g.k, ca);
+    if (Math.hypot(x - cx, y - cy) < 3 * g.k) return { type: 'crown' };
+    const W = backWindow(d, g);
+    if (W && d.movement.winding !== 'manual' && Math.hypot(x, y) < W) return { type: 'rotor' };
+    return null;
+  }
   function hitTest(x, y) {
+    if (app.ui.side === 'back') return hitBack(x, y);
     const d = app.store.design, { g, slots } = geo();
     for (const p of pusherHitAreas(g)) if (Math.hypot(x - p.x, y - p.y) < p.r) return { type: 'pusher', role: p.role };
     const e = env(watchTime({ pose: true }));
@@ -237,8 +284,20 @@ export function createStage(app, canvas, hintEl) {
     if (e.button !== 0 && e.button !== 1) return;
     canvas.setPointerCapture(e.pointerId);
     const [x, y] = toMm(e);
-    const hit = e.button === 1 ? null : hitTest(x, y);
+    const hit = e.button === 1 || flip ? null : hitTest(x, y);
     const start = { cx: e.clientX, cy: e.clientY };
+    if (hit?.type === 'crown') {
+      wind(60); app.sound('click'); dirty = true;
+      hint(mv.wind >= 1 ? 'Fully wound' : 'Winding by hand');
+      setTimeout(() => hint(''), 900);
+      return;
+    }
+    if (hit?.type === 'rotor') {
+      mv.held = true; mv.omega = 0;
+      drag = { kind: 'rotor', last: angleOf(x, y), t: performance.now(), start, active: true };
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
     if (hit?.type === 'pusher') {
       const now = Date.now();
       if (hit.role === 'start') chronoStartStop(app.ui.chrono, now); else chronoReset(app.ui.chrono);
@@ -274,7 +333,8 @@ export function createStage(app, canvas, hintEl) {
   canvas.addEventListener('pointermove', (e) => {
     const [x, y] = toMm(e);
     if (!drag) {
-      const h = hitTest(x, y);
+      const h = flip ? null : hitTest(x, y);
+      if (app.ui.side === 'back') { canvas.style.cursor = h?.type === 'rotor' ? 'grab' : h?.type === 'crown' ? 'pointer' : 'grab'; return; }
       const keyOf = (o) => (o ? `${o.type}|${o.i ?? ''}|${o.id ?? ''}|${o.which ?? ''}` : '');
       if (keyOf(h) !== keyOf(hover)) { hover = h; dirty = true; }
       canvas.style.cursor = !h ? 'grab' : h.type === 'pusher' ? 'pointer' : h.type === 'bezel' && bezelRotates(app.store.design, geo().g) ? 'alias'
@@ -282,6 +342,15 @@ export function createStage(app, canvas, hintEl) {
       return;
     }
     const moved = Math.hypot(e.clientX - drag.start.cx, e.clientY - drag.start.cy) > 3;
+    if (drag.kind === 'rotor') {
+      const a = angleOf(x, y), delta = angleDiff(a, drag.last), now = performance.now();
+      const dts = Math.max(0.004, (now - drag.t) / 1000);
+      mv.phi += delta;
+      mv.omega = mv.omega * 0.5 + (delta / dts) * 0.5;
+      drag.last = a; drag.t = now;
+      wind(Math.abs(delta));
+      return;
+    }
     if (drag.kind === 'pan') {
       if (moved) drag.active = true;
       if (drag.active) {
@@ -345,6 +414,13 @@ export function createStage(app, canvas, hintEl) {
   const finish = (e) => {
     if (!drag) return;
     const d0 = drag; drag = null; guides = []; hint('');
+    if (d0.kind === 'rotor') {
+      mv.held = false;
+      if (performance.now() - d0.t > 80) mv.omega = 0; // let go after stopping: it stays put
+      mv.omega = clamp(mv.omega, -1080, 1080);
+      canvas.style.cursor = '';
+      return;
+    }
     if ((d0.kind === 'item' || d0.kind === 'window') && d0.active) app.store.end();
     else if (d0.kind === 'bezel') app.store.end();
     else if (d0.kind === 'pan' && !d0.active) { if (!d0.hit || d0.hit.type !== 'bezel') app.select(null); }
@@ -373,12 +449,25 @@ export function createStage(app, canvas, hintEl) {
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e, Math.exp(-e.deltaY * 0.0016)); }, { passive: false });
   canvas.addEventListener('dblclick', (e) => { const [x, y] = toMm(e); if (!hitTest(x, y)) fit(); });
 
+  /** Turn the watch over: it squashes to a sliver, swaps sides, and opens again. */
+  function turnTo(side) {
+    if (side === app.ui.side && !flip) return;
+    drag = null; hover = null; hint('');
+    flip = { p: flip ? 1 - flip.p : 0, to: side };
+    // picking the watch up nudges the rotor
+    if (side === 'back') mv.omega += (Math.random() < 0.5 ? -1 : 1) * (30 + Math.random() * 50);
+    dirty = true;
+  }
+
   // ---------- drops from the trays ----------
   function dragOver(payload, e) {
     const r = canvas.getBoundingClientRect();
     const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
     if (!inside) { if (drop) { drop = null; dirty = true; } hint(''); return false; }
     const [x, y] = toMm(e);
+    if (app.ui.side === 'back' && (payload.kind === 'marker' || payload.kind === 'place')) {
+      drop = null; hint('Turn the watch over to put this on the dial'); dirty = true; return false;
+    }
     if (payload.kind === 'marker') {
       if (!insideDial(x, y)) drop = null;
       else if (e.shiftKey) drop = { mode: 'free', x, y };
@@ -419,6 +508,7 @@ export function createStage(app, canvas, hintEl) {
 
   return {
     invalidate() { dirty = true; },
+    turnTo,
     fit,
     zoom(f) { const r = canvas.getBoundingClientRect(); zoomAt({ clientX: r.left + cssW / 2, clientY: r.top + cssH / 2 }, f); },
     dragOver, dropAt, dragCancel,

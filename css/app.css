@@ -252,6 +252,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .zoom-btn { min-width: 32px; height: 30px; padding: 0 8px; border: 0; border-radius: 0; background: var(--paper); color: var(--ink); font-size: 15px; line-height: 1; }
 .zoom-btn.fit { font-size: 12px; }
 .zoom-btn:hover { background: var(--paper-2); }
+.side-seg { position: absolute; right: 18px; top: 18px; display: flex; gap: 1px; border: 1px solid var(--ink); background: var(--ink); }
+.side-seg .zoom-btn { font-size: 12px; padding: 0 12px; }
+.side-seg .zoom-btn.on { background: var(--ink); color: var(--paper); }
 
 /* ---------- inspector ---------- */
 .inspector { border-left: 1px solid var(--rule-2); background: var(--paper); min-height: 0; }

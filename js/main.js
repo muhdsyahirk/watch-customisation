@@ -38,15 +38,17 @@ let tray = null, inspector = null, inspectorKey = '';
 function showTab(tab) {
   app.ui.tab = tab;
   for (const b of $('rail').children) b.classList.toggle('on', b.dataset.tab === tab);
-  $('tray-title').textContent = TABS.find((t) => t[0] === tab)[1];
-  tray = buildTray(app, tab);
+  const n = TABS.findIndex((t) => t[0] === tab);
+  $('tray-title').textContent = TABS[n][1];
+  $('tray-no').textContent = `${no(n)} / ${no(TABS.length - 1)}`;
+  tray = buildTray(app, tab, no(n));
   $('tray').replaceChildren(tray);
   $('tray').scrollTop = 0;
 }
-$('rail').append(...TABS.map(([id, label, icon]) => {
-  const b = h('button', { onclick: () => showTab(id) },
-    (() => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', icon); p.setAttribute('fill-rule', 'evenodd'); s.append(p); return s; })(),
-    h('span', {}, label));
+// Parts are numbered like the chapters of a manual: 00 Presets, 01 Case…
+const no = (n) => String(n).padStart(2, '0');
+$('rail').append(...TABS.map(([id, label], n) => {
+  const b = h('button', { onclick: () => showTab(id) }, h('span', { class: 'no' }, no(n)), h('span', { class: 'label' }, label));
   b.dataset.tab = id;
   return b;
 }));
@@ -299,7 +301,7 @@ function openExport() {
   const size = h('select', { class: 'select' }, [[1600, '1600 px'], [2400, '2400 px'], [3600, '3600 px']].map(([v, l]) => h('option', { value: v }, l)));
   size.value = '2400';
   const framing = h('select', { class: 'select' }, h('option', { value: '58' }, 'Watch head'), h('option', { value: '78' }, 'With more bracelet'), h('option', { value: '40' }, 'Close-up of the dial'));
-  const bg = h('select', { class: 'select' }, h('option', { value: 'studio' }, 'Studio background'), h('option', { value: 'none' }, 'Transparent'));
+  const bg = h('select', { class: 'select' }, h('option', { value: 'light' }, 'Light studio'), h('option', { value: 'dark' }, 'Dark studio'), h('option', { value: 'none' }, 'Transparent'));
   const mode = h('select', { class: 'select' }, h('option', { value: 'pose' }, 'Hands at 10:10'), h('option', { value: 'live' }, 'Current time'), h('option', { value: 'lume' }, 'Lights off (lume)'));
   const close = modal('Export a picture',
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Size'), size),
@@ -307,7 +309,7 @@ function openExport() {
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Background'), bg),
     h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Hands'), mode),
     h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => {
-      const c = snapshot(store.design, +size.value, { span: +framing.value, background: bg.value === 'studio', lume: mode.value === 'lume', live: mode.value === 'live' });
+      const c = snapshot(store.design, +size.value, { span: +framing.value, background: bg.value === 'none' ? false : bg.value, lume: mode.value === 'lume', live: mode.value === 'live' });
       c.toBlob((blob) => { download(blob, `${fileName()}.png`); app.toast('Picture saved.'); close(); }, 'image/png');
     } }, 'Download PNG')));
 }
@@ -320,10 +322,10 @@ $('btn-designs').onclick = openDesigns;
 $('btn-share').onclick = openShare;
 $('btn-export').onclick = openExport;
 const setPose = (v) => { app.ui.pose = v; $('btn-pose').classList.toggle('on', v); stage.invalidate(); };
-const setLume = (v) => { app.ui.lume = v; $('btn-lume').classList.toggle('on', v); stage.invalidate(); };
+const setLume = (v) => { app.ui.lume = v; $('btn-lume').classList.toggle('on', v); document.querySelector('.stage').classList.toggle('dark', v); stage.invalidate(); };
 $('btn-pose').onclick = () => setPose(!app.ui.pose);
 $('btn-lume').onclick = () => setLume(!app.ui.lume);
-$('btn-sound').onclick = () => { app.ui.sound = !app.ui.sound; $('btn-sound').classList.toggle('off', !app.ui.sound); };
+$('btn-sound').onclick = () => { app.ui.sound = !app.ui.sound; $('btn-sound').classList.toggle('on', app.ui.sound); };
 $('zoom-in').onclick = () => stage.zoom(1.25);
 $('zoom-out').onclick = () => stage.zoom(0.8);
 $('zoom-fit').onclick = () => stage.fit();

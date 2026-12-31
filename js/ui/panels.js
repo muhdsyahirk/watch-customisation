@@ -10,16 +10,16 @@ import { addImageFile, assets } from '../storage.js';
 import { METALS, LUME } from '../materials.js';
 
 export const TABS = [
-  ['presets', 'Presets', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
-  ['case', 'Case', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 3a6 6 0 1 1 0 12 6 6 0 0 1 0-12z'],
-  ['bezel', 'Bezel', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM11 3h2v3h-2z'],
-  ['dial', 'Dial', 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM7 12a5 5 0 0 1 5-5v5z'],
-  ['markers', 'Markers', 'M11 3h2v5h-2zM11 16h2v5h-2zM3 11h5v2H3zM16 11h5v2h-5z'],
-  ['hands', 'Hands', 'M11 4h2v9h-2zM12 12l5 4-1 1.5-5-4z'],
-  ['text', 'Text & logo', 'M5 5h14v3h-2V7h-4v10h2v2H9v-2h2V7H7v1H5z'],
-  ['comp', 'Complications', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 9a2 2 0 1 0 0 .1zM14 13h4v3h-4z'],
-  ['crystal', 'Crystal', 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm-4 4 3-1-4 5z'],
-  ['bracelet', 'Bracelet', 'M8 2h8v4H8zM8 18h8v4H8zM8 7h8v10H8z'],
+  ['presets', 'Presets'],
+  ['case', 'Case'],
+  ['bezel', 'Bezel'],
+  ['dial', 'Dial'],
+  ['markers', 'Markers'],
+  ['hands', 'Hands'],
+  ['text', 'Text & logo'],
+  ['comp', 'Complications'],
+  ['crystal', 'Crystal'],
+  ['bracelet', 'Bracelet'],
 ];
 
 const variant = (d, fn) => { const x = structuredClone(d); fn(x); return x; };
@@ -350,10 +350,12 @@ const BUILD = {
   },
 };
 
-export function buildTray(app, tab) {
+export function buildTray(app, tab, number = '') {
   const K = createControls(app.store);
   const body = BUILD[tab](app, K);
   const root = h('div', { class: 'tray-body' }, body);
+  // section headings count up from the tab's number: 01.1 Shape, 01.2 Size…
+  root.style.setProperty('--no', `"${number}"`);
   const grids = [...root.querySelectorAll('.tiles')];
   root.refresh = () => grids.forEach((g) => g.refresh?.());
   root.controls = K;
@@ -450,7 +452,7 @@ export function buildInspector(app) {
   }
 
   // nothing selected: a spec sheet
-  add(h('h2', {}, 'Spec sheet'));
+  add(h('h2', {}, 'Specification'));
   const name = (list, id) => (list.find((x) => x[0] === id || x.id === id) || [])[1] || id;
   const types = [...new Set(d.slots.map((s) => s.type).filter((t) => t !== 'none'))].map((t) => C.markerInfo(t).name);
   const comps = [d.comp.date !== 'none' && name(C.DATES, d.comp.date), d.comp.chrono !== 'none' && 'Chronograph', d.comp.smallSeconds !== 'none' && 'Small seconds',

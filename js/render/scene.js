@@ -15,14 +15,20 @@ import { drawMainHands, drawSubHands } from './hands.js';
 import { drawCrystal } from './crystal.js';
 
 // ---------- background ----------
-export function drawBackground(ctx, w, h, cx, cy) {
+// A seamless photo sweep: pale grey by default, near-black for 'dark'.
+const SWEEPS = {
+  light: ['#f1f0ec', '#e1dfd9', '#c7c4bc'],
+  dark: ['#2c2c30', '#1a1a1d', '#09090a'],
+};
+export function drawBackground(ctx, w, h, cx, cy, tone = 'light') {
+  const [c0, c1, c2] = SWEEPS[tone] || SWEEPS.light;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const R = Math.max(w, h) * 0.8;
   const gr = ctx.createRadialGradient(cx - w * 0.05, cy - h * 0.12, 0, cx, cy, R);
-  gr.addColorStop(0, '#2c2c30');
-  gr.addColorStop(0.45, '#1a1a1d');
-  gr.addColorStop(1, '#09090a');
+  gr.addColorStop(0, c0);
+  gr.addColorStop(0.45, c1);
+  gr.addColorStop(1, c2);
   ctx.fillStyle = gr;
   ctx.fillRect(0, 0, w, h);
   ctx.restore();
@@ -79,7 +85,7 @@ function withBezelTurn(ctx, d, g, fn) {
 export function renderWatch(ctx, d, { s, cx, cy, w, h, env, background = true, lume = false }) {
   const g = buildGeometry(d);
   const rc = { s, lumePass: false };
-  if (background) drawBackground(ctx, w, h, cx, cy);
+  if (background) drawBackground(ctx, w, h, cx, cy, background === 'dark' ? 'dark' : 'light');
   ctx.save();
   ctx.setTransform(s, 0, 0, s, cx, cy);
   drawLayer('base', ctx, rc, d, g, env);

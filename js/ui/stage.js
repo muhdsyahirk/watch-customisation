@@ -13,7 +13,8 @@ import { watchTime, chronoStartStop, chronoReset } from '../clock.js';
 import { assets, assetsVersion } from '../storage.js';
 import { slot as makeSlot } from '../catalog.js';
 
-const ACCENT = '#d8b778';
+// Selection and guides are drawn in a drafting red, like corrections on a print.
+const ACCENT = '#d2381f';
 
 export function createStage(app, canvas, hintEl) {
   const scene = new Scene();
@@ -83,6 +84,20 @@ export function createStage(app, canvas, hintEl) {
     const res = scene.render(ctx, d, vp(), env(time));
     pending = res.pending;
     drawOverlay(time);
+    updateScale();
+  }
+
+  // A real-size scale bar, so you can tell how big the watch is at any zoom.
+  const scaleEl = document.getElementById('scale');
+  let scaleKey = '';
+  function updateScale() {
+    if (!scaleEl) return;
+    const mm = [1, 2, 5, 10, 20, 50].find((n) => n * view.z >= 56) || 50;
+    const key = `${mm}|${(mm * view.z).toFixed(1)}`;
+    if (key === scaleKey) return;
+    scaleKey = key;
+    scaleEl.querySelector('i').style.width = `${mm * view.z}px`;
+    scaleEl.querySelector('span').textContent = `${mm} mm`;
   }
   requestAnimationFrame(frame);
 
@@ -121,7 +136,7 @@ export function createStage(app, canvas, hintEl) {
       if (hover.type === 'item') { const it = d.items.find((i) => i.id === hover.id); if (it) box(it, g, time, 0.45); }
     }
     for (const gd of guides) {
-      ctx.strokeStyle = 'rgba(216,183,120,0.7)'; ctx.lineWidth = 1 * px * dpr;
+      ctx.strokeStyle = 'rgba(210,56,31,0.75)'; ctx.lineWidth = 1 * px * dpr;
       ctx.setLineDash([4 * px * dpr, 4 * px * dpr]);
       ctx.beginPath();
       if (gd === 'v') { ctx.moveTo(0, -g.dialR); ctx.lineTo(0, g.dialR); } else { ctx.moveTo(-g.dialR, 0); ctx.lineTo(g.dialR, 0); }
@@ -137,7 +152,7 @@ export function createStage(app, canvas, hintEl) {
       ctx.lineWidth = (strong ? 2 : 1.5) * px * dpr;
       if (!strong) ctx.setLineDash([3 * px * dpr, 2.5 * px * dpr]);
       ctx.beginPath(); ctx.arc(s.x, s.y, s.r + pad, 0, Math.PI * 2); ctx.stroke();
-      if (strong) { ctx.fillStyle = 'rgba(216,183,120,0.12)'; ctx.fill(); }
+      if (strong) { ctx.fillStyle = 'rgba(210,56,31,0.12)'; ctx.fill(); }
       ctx.restore();
     }
     function cross(x, y) {
